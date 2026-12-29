@@ -1,0 +1,36 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DSA Arcade</title>
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Michroma&family=Outfit:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}[hidden]{display:none!important}
+body{font-family:Outfit,sans-serif;color:#fff;background:#14123a;display:flex;height:100vh;overflow:hidden}
+#stage{position:relative;flex:7;min-width:0;min-height:0}canvas{width:100%;height:100%;display:block}
+#panel{flex:3;min-width:0;overflow:auto;background:#1d1a4d;border-left:4px solid #ffc83d;padding:16px;display:flex;flex-direction:column;gap:10px}
+h1{font:clamp(40px,7vw,90px) Bungee,sans-serif;color:#ffc83d;text-shadow:0 5px 0 #b4380d}h3{font-size:14px;color:#a5b4fc}
+button{font:800 15px Outfit,sans-serif;border:0;border-radius:12px;padding:10px 16px;background:#ffc83d;color:#2a1600;box-shadow:0 4px 0 #a86a00;cursor:pointer}button:disabled{filter:grayscale(1);opacity:.5;cursor:default}
+#menu{position:absolute;inset:0;overflow:auto;padding:24px;display:flex;flex-direction:column;justify-content:space-between;gap:20px;text-shadow:0 2px 6px #000a}
+#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}
+.card{background:#1d1a4ddd;border:2px solid var(--c);border-radius:18px;padding:14px;display:grid;gap:8px;align-content:start}.card b{font:19px Bungee,sans-serif;color:var(--c)}
+#hud,#ctl{position:absolute;left:12px;right:12px;display:flex;flex-wrap:wrap;gap:10px;justify-content:center}#hud{top:12px}#ctl{bottom:18px}
+#hud span{background:#1d1a4dee;padding:8px 14px;border-radius:12px;font-weight:600}
+#msg{position:absolute;top:70px;width:100%;text-align:center;font:22px Bungee,sans-serif;text-shadow:0 3px 0 #000a;pointer-events:none}
+#modal{position:fixed;inset:0;background:#000a;display:grid;place-items:center}#modal>div{background:#2b2670;border:3px solid #ffc83d;border-radius:24px;padding:28px;width:min(460px,92vw);text-align:center;display:grid;gap:14px}
+#viz{display:flex;flex-direction:column-reverse;gap:3px}.cell{display:flex;gap:8px;align-items:center;font-weight:800}.cell i{width:22px;font-style:normal;opacity:.6}.cell span{flex:1;border:2px dashed #ffffff33;border-radius:8px;padding:5px;text-align:center;min-height:32px}.cell em{width:52px;color:#ffc83d;font-style:normal}
+pre{background:#0008;border-radius:10px;padding:10px;font:12px/1.6 Consolas,monospace;white-space:pre-wrap}#state{font:13px Consolas,monospace;white-space:pre-line}#log{padding-left:20px;font-size:13px;opacity:.75}
+@media(max-width:800px){body{flex-direction:column}#stage{flex:6}#panel{flex:4}}
+#viz.q{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.slot{background:#2f2a72;border:2px solid #4c46a8;border-radius:12px;padding:6px 2px;text-align:center;display:grid;min-height:82px}.slot.head{border-color:#ffc83d;box-shadow:0 0 14px #ffc83d88}.slot.gone{opacity:.4}.slot small{opacity:.6}.slot em{font:800 10px Outfit;color:#ffc83d}
+mark{background:none;color:#f9a8d4}#hud span{border:2px solid #ffc83d66}button:hover:not(:disabled){filter:brightness(1.1)}
+#viz.ll{display:flex;flex-direction:row;flex-wrap:wrap;gap:6px;align-items:center}.node{display:flex;border:2px solid #818cf8;border-radius:8px;overflow:hidden}.node i{font-style:normal;padding:6px 8px;font-weight:800}.node i+i{background:#4338ca;font-size:11px}.node.on{border-color:#ffc83d;box-shadow:0 0 14px #ffc83d}.node.seen i{background:#15803d}#viz small{width:100%;color:#ffc83d}
+pre div.on{background:#ffc83d44}#msg{padding:0 12px;font-size:18px}input{width:64px;border-radius:12px;border:3px solid #ffc83d;text-align:center;font:800 18px Outfit}
+#ctl .need{background:#4ade80;outline:4px solid #fff}#msg:not(:empty){background:#1d1a4de6;font:800 18px Outfit;padding:10px;text-shadow:none}
+label{background:#1d1a4d;border-radius:12px;padding:6px 10px;font-weight:800;display:flex;gap:6px;align-items:center}
+#viz.cf{display:flex;flex-direction:row;flex-wrap:wrap;gap:6px}.ab{width:56px;text-align:center;border-radius:10px;padding:5px 0;font-weight:800;display:grid;transition:background .15s}.ab b{font-size:22px}.ab small{opacity:.8}.ab em{font:800 9px Outfit;font-style:normal;min-height:11px}#mp{white-space:pre-line;text-align:left}
+</style><link rel="stylesheet" href="ui.css"></head><body>
+<div id="stage"><canvas id="c"></canvas>
+<div id="menu"><header><h1>DSA Arcade</h1><p>Play. Experiment. Master DSA.</p><p id="profile"></p></header><div id="cards"></div></div>
+<div id="game" hidden><div id="hud"></div><p id="msg"></p><div id="ctl"></div></div></div>
+<aside id="panel" hidden><h2 id="pt">Stack (array)</h2><div id="viz"></div><h3>Current operation</h3><div id="state"></div><h3>C code</h3><pre id="code"></pre><p id="why"></p><h3>History</h3><ol id="log"></ol></aside>
+<div id="modal" hidden><div><h2 id="mh"></h2><p id="mp"></p><div id="mb"></div></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="js/core.js"></script><script src="js/stack.js"></script><script src="js/tower.js"></script><script src="js/sushi.js"></script><script src="js/train.js"></script><script src="js/candy.js"></script><script src="js/imposter.js"></script><script src="js/hub.js"></script><script src="ui.js"></script>
+</body></html>
