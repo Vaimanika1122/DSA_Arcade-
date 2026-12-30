@@ -8,7 +8,8 @@ const CODE={
  delFront:['temp = head;','head = head->next;','free(temp);'],
  delAt:['cur = head;','for (i = 0; i < pos - 1; i++) cur = cur->next;','temp = cur->next;','cur->next = temp->next;','free(temp);'],
  traverse:['struct Node *temp = head;','while (temp != NULL) {','    printf("%d ", temp->data);','    temp = temp->next;','}'],
- search:['temp = head;','while (temp != NULL) {','    if (temp->data == key) return 1;','    temp = temp->next;','}','return 0;']};
+ search:['temp = head;','while (temp != NULL) {','    if (temp->data == key) return 1;','    temp = temp->next;','}','return 0;'],
+ reverse:['struct Node *prev = NULL, *curr = head, *next = NULL;','while (curr != NULL) {','    next = curr->next; curr->next = prev;','    prev = curr; curr = next;','}','head = prev;']};
 // Each yield is [C line, explanation], shown right after that statement has run
 const OPS={
  *front(n){yield[0,'A new node is created with NEXT = NULL.'];n.next=S.head;yield[1,'Connect the new node to the old first node first, so nothing is lost.'];S.head=n;yield[2,'Now HEAD moves to the new node.']},
@@ -23,8 +24,8 @@ const OPS={
 const visit=(t,i)=>{t.seen=true;t.visit=i;S.path.push(t.data)};
 function badge(o,key,text,color,y,z=0){const c=o[key];if((c?c.userData.t:'')===text)return;if(c){o.g.remove(c);c.material.map.dispose();c.material.dispose();o[key]=null}
   if(!text)return;const b=tag(text,color,1.5);b.position.set(0,y,z);b.userData.t=text;o.g.add(b);o[key]=b}
-const NAME={front:'Add at front',end:'Add at end',at:'Add at position',delFront:'Remove front',delEnd:'Remove end',delAt:'Remove at position',traverse:'Traverse',search:'Search by value',get:'Search by index'};
-const BIG={front:'O(1)',end:'O(n) without a tail pointer',at:'O(n)',delFront:'O(1)',delEnd:'O(n)',delAt:'O(n)',traverse:'O(n)',search:'O(n)',get:'O(n)'};
+const NAME={front:'Add at front',end:'Add at end',at:'Add at position',delFront:'Remove front',delEnd:'Remove end',delAt:'Remove at position',traverse:'Traverse',search:'Search by value',get:'Search by index',reverse:'Reverse list'};
+const BIG={front:'O(1)',end:'O(n) without a tail pointer',at:'O(n)',delFront:'O(1)',delEnd:'O(n)',delAt:'O(n)',traverse:'O(n)',search:'O(n)',get:'O(n)',reverse:'O(n)'};
 const PLAN=['front','end','front','at','end','at','delFront','delEnd','delAt','traverse','search','at','delAt','search','traverse'];
 const rnd=n=>Math.random()*n|0;
 const list=()=>{const r=[];for(let p=S.head;p;p=p.next)r.push(p);return r};
@@ -61,13 +62,49 @@ function mission(){if(S.i>=PLAN.length)return finish(true,'All missions complete
   $('msg').textContent=`${S.i<11?'Mission '+(S.i+1):'CHAOS EXPRESS'}: ${say}${S.level==='easy'?' (Use “'+NAME[k]+'”)':''}`;
   if(k==='at'||k==='delAt')$('tpos').value=m.pos;$('tval').value=k==='search'&&S.level==='easy'?m.v:'';document.querySelectorAll('#ctl [data-t]').forEach(b=>b.classList.toggle('need',S.level==='easy'&&b.dataset.t===k))}
 function fresh(){let v;do v=10+rnd(90);while(v===S.m.v||list().some(x=>x.data===v));return v}
-function act(k){if(!S||S.paused||S.gen||S.leaving)return;const m=S.m,n=list().length,pos=+$('tpos').value,needs=k==='at'||k==='delAt'||k==='get',key=parseInt($('tval').value,10),adds=k==='front'||k==='end'||k==='at',max=n-(k==='at'?0:1);
+function syncListFromServer(op,k,v,pos,data){
+  if(!S||!data||!Array.isArray(data.items))return;
+  if(data.session_id)S.sid=data.session_id;
+  if(op==='reverse'){
+    const arr=list();arr.reverse();
+    for(let i=0;i<arr.length;i++)arr[i].next=arr[i+1]||null;
+    S.head=arr[0]||null;
+    code('reverse',5);$('why').textContent='C reverseList() flipped every NEXT pointer in place.';
+    $('state').textContent=`Reverse list [C backend]\nAfter:  ${text()}\nNodes: ${list().length}\nTime: O(n)`;
+    view();log('Reverse list (C backend)');beep(700,.2);
+    return;
+  }
+}
+function act(k){if(!S||S.paused||S.gen||S.leaving)return;
+  if(k==='reverse'){
+    if(!list().length){beep(150,.3);$('why').textContent='The train has no carriages to reverse.';return}
+    if(typeof window!=='undefined'&&window.DSA_API&&DSA_API.state.online){
+      DSA_API.llOp({session_id:S.sid,operation:'reverse'}).then(r=>{if(S&&r.ok)syncListFromServer('reverse',k,0,0,r.data)});
+    }else{
+      const arr=list();arr.reverse();for(let i=0;i<arr.length;i++)arr[i].next=arr[i+1]||null;S.head=arr[0]||null;
+      code('reverse',5);$('why').textContent='List reversed in place.';view();log('Reverse list (O(n))');
+    }
+    return;
+  }
+  const m=S.m,n=list().length,pos=+$('tpos').value,needs=k==='at'||k==='delAt'||k==='get',key=parseInt($('tval').value,10),adds=k==='front'||k==='end'||k==='at',max=n-(k==='at'?0:1);
   const bad=needs&&!(Number.isInteger(pos)&&pos>=0&&pos<=max),what=k==='at'?'Insert position':'Index',
     idxMsg=!Number.isInteger(pos)||pos<0?`${what}: enter a whole number starting from 0.`:`${what} ${pos} is out of range! The train has only ${n} carriage${n===1?'':'s'}, so ${k==='at'?'you can insert at positions 0 to '+max:'valid indexes are 0 to '+max}.`;
   const err=!adds&&!n?'The train has no carriages yet. Add one first.':bad?idxMsg:adds&&n>=8?'The station fits 8 carriages. Remove one first.':k==='search'&&Number.isNaN(key)?'Type the carriage number in the Value box first.':'';
   if(err){beep(150,.3);$('why').textContent=err;if(err===idxMsg){S.paused=true;modal('Index out of range',err,[['OK',()=>{if(S)S.paused=false}]])}return}
   S.task=k==='get'?m.k==='search'&&list()[pos].data===m.v:k==='search'?m.k==='search'&&key===m.v:k===m.k&&(!needs||pos===m.pos);
   const v=k==='search'?key:k==='get'?pos:S.task?m.v:fresh();
+  if(typeof window!=='undefined'&&window.DSA_API&&DSA_API.state.online){
+    const payload={session_id:S.sid,operation:k,max_length:8};
+    if(adds||k==='search')payload.value=v;
+    if(needs)payload.position=pos;
+    DSA_API.llOp(payload).then(r=>{
+      if(S&&r.ok&&r.data){
+        if(r.data.session_id)S.sid=r.data.session_id;
+        S.lastServerInfo=r.data;
+        if(S.task)DSA_API.llOp({session_id:S.sid,operation:'award',task_ok:true});
+      }
+    });
+  }
   S.path=[];S.walk=['traverse','search','get'].includes(k);
   list().forEach(x=>{x.seen=x.found=false;x.visit=0});S.before=text();S.op=k;let kind=k,node=null,p=pos;
   if(k==='end'){kind='at';p=n}if(k==='delEnd'){kind='delAt';p=n-1}
@@ -77,7 +114,7 @@ function act(k){if(!S||S.paused||S.gen||S.leaving)return;const m=S.m,n=list().le
 function advance(){const r=S.gen.next();
   if(!r.done){const[line,why]=r.value;if(S.loose&&list().includes(S.loose))S.loose=null;code(S.kind,line);$('why').textContent=why;view();beep(440+line*90,.08);return}
   S.gen=S.cur=null;beep(880,.35);if(S.task){S.combo++;S.score+=100+S.combo*10;S.ops++;S.i++}else S.miss++;
-  $('state').textContent=`${NAME[S.op]}\nBefore: ${S.before}\nAfter:  ${text()}\nNodes: ${list().length}\nTime: ${BIG[S.op]}`;view();const m=S.m,n=list().length;
+  $('state').textContent=`${NAME[S.op]}${S.sid?' [C backend]':''}\nBefore: ${S.before}\nAfter:  ${text()}\nNodes: ${list().length}\nTime: ${BIG[S.op]}`;view();const m=S.m,n=list().length;
   if(S.task||(m.k==='at'&&m.pos>n)||(m.k==='delAt'&&m.pos>=n)||(m.k.startsWith('del')&&!n))mission();else $('why').textContent+=' (Practice move. The mission above is still waiting.)'}
 function update(dt,t){const nodes=list(),n=nodes.length;
   const cx=-7+Math.max(2,n)*1.8,d=S.dist+n*1.1;cam.position.set(cx+Math.sin(S.yaw)*d,S.pitch*d,Math.cos(S.yaw)*d);cam.lookAt(cx,1.5,-1);
@@ -122,12 +159,18 @@ function leave(dt,t,cx){const L=S.leaving,e=S.engine,nodes=list(),WAIT=1.4;L.t+=
   if(rear<cx-34||L.t>14)finish(true,L.why)}
 function finish(win,why){if(win&&!S.leaving)return depart(why);const s=S;S=null;tick=()=>{};const stars=win?Math.max(1,3-(s.miss/3|0)):0,score=s.score+(win?Math.ceil(s.time)*3:0),acc=Math.round(100*s.ops/Math.max(1,s.ops+s.miss));
   profile.train=profile.train||{};profile.train[s.level]=Math.max(stars,profile.train[s.level]||0);profile.xp+=score/10|0;profile.coins+=s.ops*5;save();
+  if(win&&typeof window!=='undefined'&&window.DSA_API&&DSA_API.state.online&&s.sid){
+    DSA_API.llOp({session_id:s.sid,operation:'complete',time_left:Math.ceil(s.time),misses:s.miss}).then(()=>DSA_API.submitScore('linked-list',s.sid));
+  }
   modal(win?'🚂 Express departed':'Station closed',`${why}. ${'⭐'.repeat(stars)} Score ${score}, ${s.ops} operations, ${acc}% accuracy, ${Math.round(s.L.time-s.time)}s taken, +${s.ops*5} coins.`,[['Play again',()=>startTrain(s.level)],['Dashboard',hub]])}
 function pause(){if(!S||S.paused||S.leaving)return;S.paused=true;modal('Paused','The station is waiting.',[['Resume',()=>S.paused=false],['Restart',()=>startTrain(S.level)],['Dashboard',hub]])}
 window.stopTrain=()=>S=null;
 window.startTrain=level=>{$('menu').hidden=true;$('game').hidden=$('panel').hidden=false;resize();
   const L={easy:{time:300,step:1.2},medium:{time:210,step:.9},hard:{time:150,step:.7}}[level];
-  S={level,L,head:null,cur:null,loose:null,all:[],wheels:[],time:L.time,i:0,score:0,miss:0,combo:0,ops:0,paused:true,yaw:.25,pitch:.55,dist:17};
+  S={level,L,head:null,cur:null,loose:null,all:[],wheels:[],time:L.time,i:0,score:0,miss:0,combo:0,ops:0,paused:true,sid:null,lastServerInfo:null,yaw:.25,pitch:.55,dist:17};
+  if(typeof window!=='undefined'&&window.DSA_API&&DSA_API.state.online){
+    DSA_API.llOp({operation:'init',level}).then(r=>{if(S&&r.ok&&r.data.session_id)S.sid=r.data.session_id});
+  }
   station();S.path=[];S.walk=false;
   S.glow=mesh(box(3.15,2.5,2.2),0xfde047);Object.assign(S.glow.material,{transparent:true,opacity:.4,depthWrite:false});S.glow.material.emissive.set(0xaa8800);S.glow.visible=false;
   const p=S.inspector=group(-5.4,0,2.6);mesh(cyl(.3,.4,1.2),0x1e3a8a,0,.7,0,p);mesh(ball(.34),0xf2c29b,0,1.6,0,p);mesh(cyl(.38,.38,.25),0xdc2626,0,1.95,0,p);p.visible=false;$('pt').textContent='Singly linked list';$('viz').className='ll';$('log').innerHTML='';$('hud').innerHTML='';$('state').textContent='head = NULL (empty list)';code('front',-1);view();

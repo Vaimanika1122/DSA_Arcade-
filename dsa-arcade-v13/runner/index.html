@@ -1,15 +1,12 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DSA Arcade</title>
+<title>DSA Runner — DSA Arcade</title>
 <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Outfit:wght@400;600;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css"></head><body>
 <canvas id="c"></canvas>
-<main id="menu"><header><h1>DSA Arcade</h1><p>Run through five worlds. Every move you make runs a real data structure.</p></header><b id="bank"></b><div id="cards"></div>
-<footer>Arrows or A/D to change lanes, Space to jump, E for the world’s action, P to pause. Down arrow to slide. You can also swipe, drag or scroll.</footer></main>
-<div id="hud" hidden>
- <div id="top"><button id="back">Worlds</button><b id="title"></b><span id="stats"></span><button id="pause">Pause</button></div>
+<div id="hud">
+ <div id="top"><button id="back">← Main Hub</button><b id="title">DSA Runner</b><span id="stats"></span><button id="pause">Pause</button></div>
  <aside id="panel"><h2 id="dsname"></h2><p id="ask"></p><div id="viz"></div><p id="op"></p><pre id="code"></pre><p id="big"></p><ol id="log"></ol></aside>
- <button id="act"></button>
 </div>
-<div id="modal" hidden><div><h2 id="mh"></h2><p id="mp"></p><button id="ok"></button><button id="quit">All worlds</button></div></div>
+<div id="modal" hidden><div><h2 id="mh"></h2><p id="mp"></p><button id="ok"></button><button id="quit">← Main Hub</button></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="worlds.js"></script><script src="env.js"></script><script src="game.js"></script></body></html>

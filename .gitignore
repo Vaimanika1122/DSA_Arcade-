@@ -1,0 +1,15 @@
+# Compiled C backend binaries and object files
+backend/build/
+
+# SQLite runtime database files
+backend/dsa_arcade.db
+backend/dsa_arcade.db-shm
+backend/dsa_arcade.db-wal
+
+# Environment secrets
+.env
+backend/.env
+
+# OS / editor artifacts
+.DS_Store
+Thumbs.db

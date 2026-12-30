@@ -52,21 +52,42 @@ function restaurant(){newScene(0x3b1f3a);const P={chefs:[],plates:[],doors:[]};
   return P}
 const toast=t=>$('msg').textContent=t;
 const ids=()=>'['+S.q.displayQueue().map(c=>c.id+(c.gone?'✗':'')).join(', ')+']';
-function panel(op,fn,before,why){const q=S.q;
+function panel(op,fn,before,why){const q=S.q;const src=S.sid?' [C backend]':' [offline]';
   $('viz').innerHTML=q.a.map((c,i)=>`<div class="slot${c&&i===q.front?' head':''}${c&&c.gone?' gone':''}"><small>[${i}]</small><b>${c?c.id:'–'}</b><span>${c?DISH[c.d][0]:''}</span><em>${q.size&&i===q.front?'FRONT ':''}${q.size&&i===q.rear?'REAR':''}</em></div>`).join('');
-  $('state').textContent=`${op}\nBefore: ${before}\nAfter:  ${ids()}\nFRONT = ${q.front}  REAR = ${q.rear}\nSIZE = ${q.size}  CAPACITY = ${q.cap}\nENQUEUE, DEQUEUE, FRONT: O(1)`;
+  $('state').textContent=`${op}${src}\nBefore: ${before}\nAfter:  ${ids()}\nFRONT = ${q.front}  REAR = ${q.rear}\nSIZE = ${q.size}  CAPACITY = ${q.cap}\nENQUEUE, DEQUEUE, FRONT: O(1)`;
   $('code').innerHTML=CODE[fn].replace(/\b(void|if|return|Customer)\b/g,'<mark>$1</mark>');$('why').textContent=why;
   const li=document.createElement('li');li.textContent=op;$('log').prepend(li);while($('log').children.length>6)$('log').lastChild.remove()}
+function syncQueueFromServer(data){
+  if(!S||!data)return;
+  if(data.session_id)S.sid=data.session_id;
+  if(typeof data.front==='number')S.q.front=data.front;
+  if(typeof data.rear==='number')S.q.rear=data.rear;
+  if(typeof data.size==='number')S.q.size=data.size;
+}
 function arrive(){const q=S.q,before=ids();
-  if(q.isFull()){S.lost++;S.combo=0;panel('ENQUEUE rejected: overflow','enqueue',before,'The queue is full, so the new customer is turned away.');toast('Queue full! A customer left.');return}
-  const v=rnd(8),c={id:'C'+(++S.n+100),type:TYPES[v],d:rnd(S.level==='easy'?3:5),qty:1+rnd(S.level==='easy'?2:3),max:S.L.pat,p:S.L.pat,arrived:S.time,g:person(v)};
-  q.enqueue(c);bubble(c);beep(520);toast('NEW CUSTOMER ARRIVED! '+c.type);panel(`ENQUEUE(${c.id})`,'enqueue',before,'A new customer joins at the REAR.')}
+  if(q.isFull()){
+    if(window.DSA_API&&DSA_API.state.online&&S.sid)DSA_API.queueOp({session_id:S.sid,operation:'enqueue',value:999});
+    S.lost++;S.combo=0;panel('ENQUEUE rejected: overflow','enqueue',before,'The queue is full, so the new customer is turned away.');toast('Queue full! A customer left.');return}
+  const v=rnd(8),numId=++S.n+100,c={id:'C'+numId,numId,type:TYPES[v],d:rnd(S.level==='easy'?3:5),qty:1+rnd(S.level==='easy'?2:3),max:S.L.pat,p:S.L.pat,arrived:S.time,g:person(v)};
+  q.enqueue(c);bubble(c);beep(520);toast('NEW CUSTOMER ARRIVED! '+c.type);panel(`ENQUEUE(${c.id})`,'enqueue',before,'A new customer joins at the REAR.');
+  if(window.DSA_API&&DSA_API.state.online&&S.sid){
+    DSA_API.queueOp({session_id:S.sid,operation:'enqueue',value:numId,label:c.id,dish:c.d,qty:c.qty,type:v}).then(r=>{if(S&&r.ok)syncQueueFromServer(r.data)});
+  }}
 function leave(c,x){c.g.tag.visible=false;c.g.path=[[c.g.position.x,3.2],[x,3.2]];S.leaving.push(c.g)}
-function remove(why){const before=ids(),c=S.q.dequeue();S.cook=null;S.dish.visible=false;panel(`DEQUEUE() → ${c.id}`,'dequeue',before,why);return c}
-function cook(){const c=S.q.getFront();if(!c)return toast('No one is waiting.');if(S.cook)return;S.cook={t:1.2+c.qty*.4};toast(`Preparing ${c.qty}× ${DISH[c.d][1]}…`);beep(300)}
-function serve(){if(S.q.isEmpty()){panel('DEQUEUE rejected: underflow','dequeue',ids(),'An empty queue has nothing to remove.');return toast('Queue is empty')}
+function remove(why,opts){const before=ids(),c=S.q.dequeue();S.cook=null;S.dish.visible=false;
+  if(window.DSA_API&&DSA_API.state.online&&S.sid){
+    DSA_API.queueOp({session_id:S.sid,operation:'dequeue',cancelled:!!(opts&&opts.cancelled||c.gone),quick:!!(opts&&opts.quick)}).then(r=>{if(S&&r.ok)syncQueueFromServer(r.data)});
+  }
+  panel(`DEQUEUE() → ${c.id}`,'dequeue',before,why);return c}
+function cook(){const c=S.q.getFront();if(!c)return toast('No one is waiting.');if(S.cook)return;
+  if(window.DSA_API&&DSA_API.state.online&&S.sid)DSA_API.queueOp({session_id:S.sid,operation:'peek'});
+  S.cook={t:1.2+c.qty*.4};toast(`Preparing ${c.qty}× ${DISH[c.d][1]}…`);beep(300)}
+function serve(){if(S.q.isEmpty()){
+  if(window.DSA_API&&DSA_API.state.online&&S.sid)DSA_API.queueOp({session_id:S.sid,operation:'dequeue'});
+  panel('DEQUEUE rejected: underflow','dequeue',ids(),'An empty queue has nothing to remove.');return toast('Queue is empty')}
   if(!S.cook||S.cook.t>0)return toast('Prepare the order first, then serve when the bell rings.');
-  const c=remove('FIFO: the customer who arrived first is served first.'),quick=c.p/c.max>.6,gain=c.qty*10+(quick?15:0)+S.combo*5;
+  const front=S.q.getFront(),quick=front.p/front.max>.6;
+  const c=remove('FIFO: the customer who arrived first is served first.',{quick}),gain=c.qty*10+(quick?15:0)+S.combo*5;
   S.combo++;S.served++;S.coins+=gain;leave(c,13);beep(880,.3);toast(`😊 +${gain} coins${quick?' quick bonus!':''}`);
   if(S.served>=S.L.target)finish(true,'Target reached')}
 function step(g,dt,to){const dx=to[0]-g.position.x,dz=to[1]-g.position.z,d=Math.hypot(dx,dz),m=Math.min(d,dt*4.5);
@@ -75,8 +96,9 @@ function update(dt,t){const P=S.P;cam.position.set(Math.sin(t*.2)*.6,11,16);cam.
   S.time-=dt;S.next-=dt;if(S.next<=0){arrive();S.next=S.L.every*(.8+Math.random()*.4)}
   S.q.displayQueue().forEach((c,i)=>{if(c.gone)return;step(c.g,dt,slot(i));c.p-=dt;bubble(c);
     if(c.p<=0){c.gone=true;S.lost++;S.combo=0;leave(c,-13);if(i===0){S.cook=null;P.dish.visible=false}beep(160,.4);
+      if(window.DSA_API&&DSA_API.state.online&&S.sid)DSA_API.queueOp({session_id:S.sid,operation:'markGone',value:c.numId});
       panel(`CANCEL(${c.id})`,'dequeue',ids(),'Out of patience. A queue cannot delete from the middle, so the ticket is marked ✗ and dequeued when it reaches FRONT.')}});
-  if(S.q.getFront()?.gone)remove('A cancelled ticket reached FRONT, so it is removed.');
+  if(S.q.getFront()?.gone)remove('A cancelled ticket reached FRONT, so it is removed.',{cancelled:true});
   for(const g of[...S.leaving])if(step(g,dt,g.path[0])){g.path.shift();if(!g.path.length){scene.remove(g);S.leaving.splice(S.leaving.indexOf(g),1)}}
   if(S.cook){const was=S.cook.t;S.cook.t-=dt;if(was>0&&S.cook.t<=0){P.dish.visible=true;beep(1200,.4);toast('🔔 Order ready. Serve!')}}
   P.plates.forEach(p=>{p.position.x+=dt*1.2;if(p.position.x>5.3)p.position.x=-7.6});
@@ -88,11 +110,17 @@ function update(dt,t){const P=S.P;cam.position.set(Math.sin(t*.2)*.6,11,16);cam.
   if(S.lost>=S.L.lose)finish(false,'Too many customers left');else if(S.time<=0)finish(false,'Time is up')}
 function finish(win,why){const s=S;S=null;tick=()=>{};const stars=win?Math.max(1,3-s.lost):0,xp=s.served*20+stars*50;
   profile.sushi=profile.sushi||{};profile.sushi[s.level]=Math.max(stars,profile.sushi[s.level]||0);profile.coins+=s.coins;profile.xp+=xp;profile.sushiBest=Math.max(s.coins,profile.sushiBest||0);save();
+  if(win&&window.DSA_API&&DSA_API.state.online&&s.sid){
+    DSA_API.queueOp({session_id:s.sid,operation:'complete'}).then(()=>DSA_API.submitScore('queue',s.sid));
+  }
   modal(win?'🎉 Lunch rush cleared':'Mission failed',`${why}. ${'⭐'.repeat(stars)} Served ${s.served}, lost ${s.lost}, ${s.coins} coins, ${xp} XP. Arrivals: ${s.n}.`,[['Play again',()=>startSushi(s.level)],['Dashboard',hub]])}
 function pause(){if(!S||S.paused)return;S.paused=true;modal('Paused','The restaurant is waiting.',[['Resume',()=>S.paused=false],['Restart',()=>startSushi(S.level)],['Dashboard',hub]])}
 window.stopSushi=()=>S=null;
 window.startSushi=level=>{$('menu').hidden=true;$('game').hidden=$('panel').hidden=false;resize();const L=LV[level],P=restaurant();
-  S={level,L,P,dish:P.dish,q:new Queue(L.cap),leaving:[],time:L.time,next:.5,n:0,served:0,lost:0,coins:0,combo:0,paused:true};
+  S={level,L,P,dish:P.dish,q:new Queue(L.cap),leaving:[],time:L.time,next:.5,n:0,served:0,lost:0,coins:0,combo:0,paused:true,sid:null};
+  if(window.DSA_API&&DSA_API.state.online){
+    DSA_API.queueOp({operation:'init',level,capacity:L.cap}).then(r=>{if(S&&r.ok){syncQueueFromServer(r.data);panel('Queue created in C backend','enqueue','[]','First In, First Out: join at REAR, leave from FRONT.')}});
+  }
   $('pt').textContent='Circular queue';$('viz').className='q';$('log').innerHTML='';$('hud').innerHTML='';toast('');
   panel('Queue created','enqueue','[]','First In, First Out: join at REAR, leave from FRONT.');tick=update;
   $('ctl').innerHTML=`<button data-s="cook">🔪 Prepare (P)</button><button data-s="serve">🔔 Serve front (Space)</button><button data-s="sound">${profile.mute?'🔇':'🔊'}</button><button data-s="pause">Pause (Esc)</button>`;

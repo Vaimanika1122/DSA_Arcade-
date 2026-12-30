@@ -59,3 +59,22 @@ body.g #side{display:flex;width:220px;border-radius:22px}
 /* suspect and candy arrays: wide enough for 3 digits */
 .g #viz.cf .ab{width:auto;min-width:62px;padding:6px 8px}.g #viz.cf .ab b{font:800 20px Outfit,sans-serif}
 @media(max-width:1200px){body.g #hud{gap:5px}body.g #hud span{padding:5px 8px;font-size:9px}}
+/* "How it works" buttons & structured modal breakdown */
+#menu .card button.how-link{margin-top:-2px;padding-block:8px;border-top:1px solid #fff2;font-size:12px;color:#a5b4fc;text-transform:none}
+#menu .card button.how-link::before{content:"🔍";background:#1d1a4d;padding:1px 6px}
+#menu .card button.how-link:hover{color:#ffd83d}
+#how-btn{width:100%;padding:8px 12px;font:700 12px Outfit,sans-serif;background:#2a1250d9;color:#ffd83d;border:1px solid #ffd83d66;border-radius:12px;box-shadow:none;text-align:left;cursor:pointer}
+#how-btn:hover{background:#3b1a6cd9;border-color:#ffd83d}
+#modal>div.wide{width:min(620px,94vw);max-height:86vh;overflow:auto;text-align:left}
+#modal>div.wide #mh{text-align:center}
+#modal>div.wide #mb{display:flex;justify-content:center;flex-wrap:wrap;gap:6px}
+.how-body{display:grid;gap:12px;font:13.5px/1.55 Outfit,sans-serif;white-space:normal}
+.how-badge{justify-self:start;background:#a212f544;border:1px solid #c084fc88;color:#fde68a;font:700 11px Michroma,sans-serif;padding:5px 10px;border-radius:999px}
+.how-summary{opacity:.95}
+.how-sec{background:#1b1040aa;border:1px solid #fff2;border-radius:14px;padding:10px 12px;display:grid;gap:6px}
+.how-sec h4{font:700 12px Michroma,sans-serif;color:#ffd83d}
+.how-sec ul,.how-sec ol{padding-left:18px;display:grid;gap:4px}
+.how-pills{display:flex;flex-wrap:wrap;gap:6px}
+.how-pills span{background:#2e1a66;border:1px solid #fff3;border-radius:10px;padding:4px 9px;font-size:12px}
+.how-pills b{color:#86efac}
+.how-take{background:#14532d66;border:1px solid #4ade8066;border-radius:12px;padding:9px 12px;font-size:13px}
