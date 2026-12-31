@@ -12,7 +12,7 @@ Every game launches directly with a single **Play** button and includes a **How 
 
 | Game | DSA Concept(s) | Gameplay | Controls |
 | --- | --- | --- | --- |
-| **Ball Sort** | Stack (`push`, `pop`, `peek`, `isEmpty`, `isFull`, `size` + Undo Stack) | 4 colours × 4 balls shuffled into 4 tubes plus 2 empty tubes. Each tube is a `Stack(4)`, and Undo history is also a `Stack`. Move only the top ball onto an empty or matching non-full tube until every non-empty tube holds a single colour. | Click source then destination tube (or keys `1`–`6`), `U`/`Ctrl+Z` Undo, `R` New Game, `Esc` Pause |
+| **Ball Sort** | Stack (`push`, `pop`, `peek`, `isEmpty`, `isFull`, `size` + Undo Stack) | Starts with 4 colours × 4 balls in 4 tubes + 2 empty tubes (`Stack(4)` each) and an Undo `Stack(256)`. Only the top ball moves onto an empty or matching non-full tube. Clearing a level shows **Mission Successful!** and advances to harder levels (`4 → 8` colours, `6 → 10` tubes). | Click source then destination tube (or keys `1`–`9`, `0` for `T10`), `U`/`Ctrl+Z` Undo, `R` Replay Level, `Esc` Pause |
 | **Sushi Rush** | Circular Queue (`FIFO`, modulo wrap-around) | Serve waiting customers in order before their patience runs out. Expired customers leave a cancelled `✗` ticket in the queue until it reaches `FRONT`, showing head-of-line blocking in real time. | `P` Prepare order, `Space` Serve front, click front customer, `Esc` Pause |
 | **Train Station Panic** | Singly Linked List (`HEAD`, `next` pointers) | Build, edit, traverse, search, and reverse a 3D train of linked carriages. Watch step-by-step pointer rewiring and highlighted C statements as each mission runs. | UI controls + Index/Value inputs, drag to orbit, scroll to zoom, `Esc` Pause |
 | **Memory Maze** | Binary Trees, DFS & Backtracking | Clear as many randomly generated 2D mazes as possible in **60 seconds**. Each maze shows its glowing DFS solution path for **5 seconds** with **no visible walls or outer boundary**, then hides it. Wrong turns (`-2s`) and dead ends (`-3s`) mark `✕` and trigger backtracking. | Arrow keys / `WASD` / on-screen arrows / click adjacent dot, `Space`/`Enter` skip preview, `Esc` Pause |
@@ -36,10 +36,10 @@ DSA_Arcade-/
 │   ├── .env.example             # Default runtime configuration
 │   ├── README.md                # Backend-specific documentation
 │   ├── database/                # SQLite schema, auth, scores, leaderboard
-│   ├── dsa/                     # Stack, Queue, Linked List, Sorting, Searching
-│   ├── games/                   # Server-side game session handlers
+│   ├── dsa/                     # Stack, Queue, Linked List, Sorting, Searching, Maze (DFS)
+│   ├── games/                   # Server handlers (stack/Ball Sort, queue, linked list, maze, runner, sorting, searching)
 │   ├── include/                 # Vendored mongoose, sqlite3, cJSON
-│   ├── tests/                   # C unit tests for all DSA modules
+│   ├── tests/                   # 6 C unit test suites (stack, queue, linked_list, sorting, searching, maze)
 │   └── utils/                   # JSON helpers & PBKDF2-SHA256 crypto
 └── dsa-arcade-v13/              # Frontend web app (Three.js + Canvas)
     ├── index.html               # Main hub & gameplay shell
@@ -48,19 +48,19 @@ DSA_Arcade-/
     ├── js/
     │   ├── core.js              # Three.js renderer, audio, modal & profile
     │   ├── api.js               # C backend HTTP client, auth & leaderboard
-    │   ├── stack.js             # Stack helper
-    │   ├── ballsort.js          # Ball Sort (6 Stacks + Undo Stack)
+    │   ├── stack.js             # Stack class (push/pop/peek/isEmpty/isFull/size + read-only items())
+    │   ├── ballsort.js          # Ball Sort (progressive levels, Stack(4) tubes + Undo Stack)
     │   ├── sushi.js             # Sushi Rush (3D Circular Queue)
     │   ├── train.js             # Train Station Panic (3D Linked List)
-    │   ├── maze.js              # Memory Maze (2D Binary Tree / DFS)
+    │   ├── maze.js              # Memory Maze (2D Binary Tree / DFS, synced with maze.c)
     │   ├── how.js               # "How it works" modals & panel button
     │   └── hub.js               # Hub islands, single Play cards & routing
     └── runner/
-        ├── index.html           # Unified DSA Runner entry point
+        ├── index.html           # Unified DSA Runner entry point (loads ../js/api.js)
         ├── style.css
         ├── env.js               # Scenery & obstacle builders
         ├── worlds.js            # Binary Search & Bubble Sort phases
-        └── game.js              # Endless runner loop & controls
+        └── game.js              # Endless runner loop & C backend sync
 ```
 
 ---
@@ -109,8 +109,8 @@ By default, the backend listens on `http://127.0.0.1:8080` and creates `backend/
 
 ## Running in GitHub Codespaces
 
-1. Open the repository on GitHub and switch to the **`final`** branch.
-2. Click **`<> Code`** → **Codespaces** → **Create codespace on final**.
+1. Open the repository on GitHub and switch to the **`final_1`** branch.
+2. Click **`<> Code`** → **Codespaces** → **Create codespace on final_1**.
 3. **Terminal 1 — Start the C backend:**
    ```bash
    cd backend
@@ -154,13 +154,15 @@ By default, the backend listens on `http://127.0.0.1:8080` and creates `backend/
 | `GET` | `/api/games` | List backend game metadata |
 | `POST` | `/api/auth/register` | Register a player account (PBKDF2-SHA256 hashed) |
 | `POST` | `/api/auth/login` | Sign in to an existing account |
-| `POST` | `/api/games/stack/operation` | Stack session operations (`init`, `push`, `pop`, `peek`, etc.) |
-| `POST` | `/api/games/queue/operation` | Circular queue session operations |
-| `POST` | `/api/games/linked-list/operation` | Linked list session operations |
+| `POST` | `/api/games/stack/operation` | Ball Sort Stack operations (`init`, `reset`, `next_level`, `move`, `undo`, `state`) |
+| `POST` | `/api/games/queue/operation` | Circular queue session operations (Sushi Rush) |
+| `POST` | `/api/games/linked-list/operation` | Linked list session operations (Train Station Panic) |
+| `POST` | `/api/games/maze/operation` | Memory Maze DFS/backtracking operations (`init`, `new_maze`, `move`, `complete`) |
+| `POST` | `/api/games/runner/operation` | DSA Runner decision-gate operations (`init`, `gate`, `coin`, `hit`, `complete`) |
 | `POST` | `/api/games/sorting/execute` | Sorting algorithm trace execution |
 | `POST` | `/api/games/searching/execute` | Searching algorithm trace execution |
 | `POST` | `/api/scores` | Submit server-validated game score |
-| `GET` | `/api/leaderboard` | Fetch SQLite leaderboard (`?game=...&limit=...`) |
+| `GET` | `/api/leaderboard` | Fetch SQLite leaderboard (`?game=...&limit=...` — supports `stack`, `queue`, `linked-list`, `maze`, `runner`) |
 | `GET` | `/api/progress/:user_id` | Fetch saved user progress & achievements |
 | `POST` | `/api/progress/sync` | One-time sync from `localStorage` to SQLite |
 
