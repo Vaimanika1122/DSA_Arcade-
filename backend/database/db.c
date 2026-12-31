@@ -315,8 +315,8 @@ int db_record_game_score(int user_id, const char *game_name, const char *level,
         if (strcmp(game_name, "stack") == 0) db_unlock_achievement_by_name(user_id, "Ball Sort Solved");
         else if (strcmp(game_name, "queue") == 0) db_unlock_achievement_by_name(user_id, "Sushi Master");
         else if (strcmp(game_name, "linked-list") == 0) db_unlock_achievement_by_name(user_id, "Conductor");
-        else if (strcmp(game_name, "sorting") == 0) db_unlock_achievement_by_name(user_id, "Candy Sorter");
-        else if (strcmp(game_name, "searching") == 0) db_unlock_achievement_by_name(user_id, "First Case Solved");
+        else if (strcmp(game_name, "maze") == 0) db_unlock_achievement_by_name(user_id, "Maze Explorer");
+        else if (strcmp(game_name, "runner") == 0) db_unlock_achievement_by_name(user_id, "Gate Runner");
     }
 
     if (out_session_db_id) *out_session_db_id = sid;

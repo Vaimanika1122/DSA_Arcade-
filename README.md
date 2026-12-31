@@ -34,10 +34,9 @@ DSA_Arcade-/
 │   ├── Makefile                 # Linux / macOS / MinGW GCC build & tests
 │   ├── build_msvc.bat           # Windows MSVC build & tests
 │   ├── .env.example             # Default runtime configuration
-│   ├── README.md                # Backend-specific documentation
 │   ├── database/                # SQLite schema, auth, scores, leaderboard
 │   ├── dsa/                     # Stack, Queue, Linked List, Sorting, Searching, Maze (DFS)
-│   ├── games/                   # Server handlers (stack/Ball Sort, queue, linked list, maze, runner, sorting, searching)
+│   ├── games/                   # Server handlers (stack/Ball Sort, queue, linked list, maze, runner)
 │   ├── include/                 # Vendored mongoose, sqlite3, cJSON
 │   ├── tests/                   # 6 C unit test suites (stack, queue, linked_list, sorting, searching, maze)
 │   └── utils/                   # JSON helpers & PBKDF2-SHA256 crypto
@@ -159,14 +158,12 @@ By default, the backend listens on `http://127.0.0.1:8080` and creates `backend/
 | `POST` | `/api/games/linked-list/operation` | Linked list session operations (Train Station Panic) |
 | `POST` | `/api/games/maze/operation` | Memory Maze DFS/backtracking operations (`init`, `new_maze`, `move`, `complete`) |
 | `POST` | `/api/games/runner/operation` | DSA Runner decision-gate operations (`init`, `gate`, `coin`, `hit`, `complete`) |
-| `POST` | `/api/games/sorting/execute` | Sorting algorithm trace execution |
-| `POST` | `/api/games/searching/execute` | Searching algorithm trace execution |
 | `POST` | `/api/scores` | Submit server-validated game score |
 | `GET` | `/api/leaderboard` | Fetch SQLite leaderboard (`?game=...&limit=...` — supports `stack`, `queue`, `linked-list`, `maze`, `runner`) |
 | `GET` | `/api/progress/:user_id` | Fetch saved user progress & achievements |
 | `POST` | `/api/progress/sync` | One-time sync from `localStorage` to SQLite |
 
-> **Note:** The standalone *Find the Imposter* and *Candy Factory* frontend cards were removed from the hub, while the C backend still retains the `sorting` and `searching` modules and unit tests.
+> **Note:** The C backend still retains `backend/dsa/sorting.c` and `backend/dsa/searching.c` (plus their unit tests) because **DSA Runner** (`runner_game.c`) uses them directly.
 
 ---
 

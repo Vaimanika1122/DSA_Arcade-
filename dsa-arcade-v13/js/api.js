@@ -45,7 +45,7 @@ const state = {
   online: false,
   checking: false,
   user: loadUser(),
-  sessions: { stack: null, queue: null, 'linked-list': null, sorting: null, searching: null, maze: null, runner: null },
+  sessions: { stack: null, queue: null, 'linked-list': null, maze: null, runner: null },
   lastError: null,
   inFlight: 0
 };
@@ -161,22 +161,6 @@ async function llOp(payload){
   }
   const res = await request('/api/games/linked-list/operation', { method: 'POST', body });
   if (res.data && res.data.session_id) state.sessions['linked-list'] = res.data.session_id;
-  return res;
-}
-
-async function sortExecute(payload){
-  const body = Object.assign({}, payload);
-  if (!body.session_id && state.sessions.sorting) body.session_id = state.sessions.sorting;
-  const res = await request('/api/games/sorting/execute', { method: 'POST', body });
-  if (res.data && res.data.session_id) state.sessions.sorting = res.data.session_id;
-  return res;
-}
-
-async function searchExecute(payload){
-  const body = Object.assign({}, payload);
-  if (!body.session_id && state.sessions.searching) body.session_id = state.sessions.searching;
-  const res = await request('/api/games/searching/execute', { method: 'POST', body });
-  if (res.data && res.data.session_id) state.sessions.searching = res.data.session_id;
   return res;
 }
 
@@ -357,8 +341,6 @@ window.DSA_API = {
   stackOp,
   queueOp,
   llOp,
-  sortExecute,
-  searchExecute,
   mazeOp,
   runnerOp,
   submitScore,

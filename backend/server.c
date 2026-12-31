@@ -101,8 +101,6 @@ static void handle_games_list(struct mg_connection *c) {
         {"stack", "Ball Sort", "Stack (Array, LIFO)", "/api/games/stack/operation"},
         {"queue", "Sushi Rush", "Circular Queue (FIFO)", "/api/games/queue/operation"},
         {"linked-list", "Train Station Panic", "Singly Linked List", "/api/games/linked-list/operation"},
-        {"sorting", "Candy Factory", "Bubble, Selection, Insertion, Merge Sort", "/api/games/sorting/execute"},
-        {"searching", "Find the Imposter", "Linear & Binary Search", "/api/games/searching/execute"},
         {"maze", "Memory Maze", "Binary Trees, DFS & Backtracking", "/api/games/maze/operation"},
         {"runner", "DSA Runner", "Binary Search & Bubble Sort Decision Gates", "/api/games/runner/operation"}
     };
@@ -209,10 +207,6 @@ static void handle_scores_post(struct mg_connection *c, const struct mg_http_mes
         found = queue_game_get_stats(session_id, &server_score, &server_ops, &server_stars, &completed, level, sizeof(level));
     } else if (strcmp(game_name, "linked-list") == 0) {
         found = ll_game_get_stats(session_id, &server_score, &server_ops, &server_stars, &completed, level, sizeof(level));
-    } else if (strcmp(game_name, "sorting") == 0) {
-        found = sorting_game_get_stats(session_id, &server_score, &server_ops, &server_stars, &completed, level, sizeof(level));
-    } else if (strcmp(game_name, "searching") == 0) {
-        found = searching_game_get_stats(session_id, &server_score, &server_ops, &server_stars, &completed, level, sizeof(level));
     } else if (strcmp(game_name, "maze") == 0) {
         found = maze_game_get_stats(session_id, &server_score, &server_ops, &server_stars, &completed, level, sizeof(level));
     } else if (strcmp(game_name, "runner") == 0) {
@@ -363,24 +357,6 @@ static void ev_handler(struct mg_connection *c, int ev, void *ev_data) {
         send_json(c, status, res);
         return;
     }
-    if (method_is(hm, "POST") && uri_is(hm, "/api/games/sorting/execute")) {
-        cJSON *req = parse_req_json(c, hm);
-        if (!req) return;
-        int status = 200;
-        cJSON *res = sorting_game_execute(req, &status);
-        cJSON_Delete(req);
-        send_json(c, status, res);
-        return;
-    }
-    if (method_is(hm, "POST") && uri_is(hm, "/api/games/searching/execute")) {
-        cJSON *req = parse_req_json(c, hm);
-        if (!req) return;
-        int status = 200;
-        cJSON *res = searching_game_execute(req, &status);
-        cJSON_Delete(req);
-        send_json(c, status, res);
-        return;
-    }
     if (method_is(hm, "POST") && uri_is(hm, "/api/games/maze/operation")) {
         cJSON *req = parse_req_json(c, hm);
         if (!req) return;
@@ -436,8 +412,6 @@ int server_start(const ServerConfig *cfg) {
     stack_games_init();
     queue_games_init();
     ll_games_init();
-    sorting_games_init();
-    searching_games_init();
     maze_games_init();
     runner_games_init();
 
@@ -473,8 +447,6 @@ int server_start(const ServerConfig *cfg) {
             stack_games_cleanup(ttl);
             queue_games_cleanup(ttl);
             ll_games_cleanup(ttl);
-            sorting_games_cleanup(ttl);
-            searching_games_cleanup(ttl);
             maze_games_cleanup(ttl);
             runner_games_cleanup(ttl);
             g_last_cleanup = now;
@@ -486,8 +458,6 @@ int server_start(const ServerConfig *cfg) {
     ll_games_destroy_all();
     stack_games_destroy_all();
     queue_games_destroy_all();
-    sorting_games_destroy_all();
-    searching_games_destroy_all();
     maze_games_destroy_all();
     runner_games_destroy_all();
     db_close();

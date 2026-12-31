@@ -32,22 +32,6 @@ cJSON *ll_game_handle_op(const cJSON *req, int *out_http_status);
 bool ll_game_get_stats(const char *session_id, int *out_score, int *out_ops,
                        int *out_stars, bool *out_completed, char *out_level, size_t level_sz);
 
-/* Sorting game (Candy Factory) */
-void sorting_games_init(void);
-void sorting_games_cleanup(time_t ttl_seconds);
-void sorting_games_destroy_all(void);
-cJSON *sorting_game_execute(const cJSON *req, int *out_http_status);
-bool sorting_game_get_stats(const char *session_id, int *out_score, int *out_ops,
-                            int *out_stars, bool *out_completed, char *out_level, size_t level_sz);
-
-/* Searching game (Find the Imposter) */
-void searching_games_init(void);
-void searching_games_cleanup(time_t ttl_seconds);
-void searching_games_destroy_all(void);
-cJSON *searching_game_execute(const cJSON *req, int *out_http_status);
-bool searching_game_get_stats(const char *session_id, int *out_score, int *out_ops,
-                              int *out_stars, bool *out_completed, char *out_level, size_t level_sz);
-
 /* Maze game (Memory Maze) */
 void maze_games_init(void);
 void maze_games_cleanup(time_t ttl_seconds);

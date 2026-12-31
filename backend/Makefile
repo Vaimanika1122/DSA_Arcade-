@@ -15,7 +15,7 @@ else
 endif
 
 DSA_SRCS = dsa/stack.c dsa/queue.c dsa/linked_list.c dsa/sorting.c dsa/searching.c dsa/maze.c
-GAME_SRCS = games/stack_game.c games/queue_game.c games/linked_list_game.c games/sorting_game.c games/searching_game.c games/maze_game.c games/runner_game.c
+GAME_SRCS = games/stack_game.c games/queue_game.c games/linked_list_game.c games/maze_game.c games/runner_game.c
 UTIL_SRCS = utils/json.c utils/crypto.c
 DB_SRCS = database/db.c
 VENDOR_SRCS = include/mongoose.c include/cJSON.c include/sqlite3.c

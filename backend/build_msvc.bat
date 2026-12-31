@@ -50,7 +50,7 @@ echo [BUILD] Compiling DSA Arcade C server ...
 cl /nologo /O2 /W3 /D_CRT_SECURE_NO_WARNINGS /Iinclude ^
   main.c server.c ^
   dsa\stack.c dsa\queue.c dsa\linked_list.c dsa\sorting.c dsa\searching.c dsa\maze.c ^
-  games\stack_game.c games\queue_game.c games\linked_list_game.c games\sorting_game.c games\searching_game.c games\maze_game.c games\runner_game.c ^
+  games\stack_game.c games\queue_game.c games\linked_list_game.c games\maze_game.c games\runner_game.c ^
   database\db.c utils\json.c utils\crypto.c ^
   build\sqlite3.obj build\mongoose.obj build\cJSON.obj ^
   /Fo:build\ /Fe:build\dsa_arcade_server.exe /link ws2_32.lib bcrypt.lib || exit /b 1
