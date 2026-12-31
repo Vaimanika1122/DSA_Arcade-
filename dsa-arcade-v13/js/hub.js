@@ -10,12 +10,12 @@ function islands(){newScene(0x2b2670);const all=[0xef4444,0xf472b6,0x14b8a6,0x22
   return g});
   for(let i=0;i<120;i++)mesh(ball(.08),0xffffff,Math.random()*70-35,Math.random()*30-8,-15-Math.random()*25);
   return all}
-function hub(){if(window.stopTower)stopTower();stopSushi();stopTrain();if(window.stopMaze)stopMaze();$('game').hidden=$('panel').hidden=$('modal').hidden=true;$('menu').hidden=false;resize();
+function hub(){if(window.stopBallSort)stopBallSort();stopSushi();stopTrain();if(window.stopMaze)stopMaze();$('game').hidden=$('panel').hidden=$('modal').hidden=true;$('menu').hidden=false;resize();
   const all=islands();tick=(dt,t)=>{all.forEach((g,i)=>{g.position.y=Math.sin(t+i)*.5;g.rotation.y+=dt*.3});cam.position.set(Math.sin(t*.15)*7,9,24);cam.lookAt(0,0,0)};
   const towerBest=Math.max(0,...Object.values(profile.best||{}));
   $('profile').textContent=`Player level ${1+(profile.xp/500|0)}  |  ${profile.xp} XP  |  ${profile.coins} coins`;
   $('cards').innerHTML=
-    `<div class="card" style="--c:#ffc83d"><b>Tower Tumble</b><span>Stack · Jenga 3D tower</span><button data-l="play">Play</button><button class="how-link" data-how="stack">How it works</button><small>Best ${towerBest}</small></div>`+
+    `<div class="card" style="--c:#ffc83d"><b>Ball Sort</b><span>Stack · 6 tubes &amp; Undo stack</span><button data-l="play">Play</button><button class="how-link" data-how="stack">How it works</button><small>Best ${towerBest}</small></div>`+
     `<div class="card" style="--c:#f472b6"><b>Sushi Rush</b><span>Queue · restaurant</span><button data-q="medium">Play</button><button class="how-link" data-how="queue">How it works</button><small>Best ${profile.sushiBest||0} coins</small></div>`+
     `<div class="card" style="--c:#2dd4bf"><b>Train Station Panic</b><span>Linked list · railway station</span><button data-n="medium">Play</button><button class="how-link" data-how="linked-list">How it works</button></div>`+
     `<div class="card" style="--c:#38bdf8"><b>Memory Maze</b><span>Binary Trees · DFS &amp; Backtracking</span><button data-m="play">Play</button><button class="how-link" data-how="maze">How it works</button><small>Best ${profile.mazeClearedBest||0} mazes</small></div>`+
@@ -24,7 +24,7 @@ $('cards').onclick=e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.how){if(window.DSA_HOW)DSA_HOW.open(b.dataset.how);return}
   if(b.dataset.n)startTrain(b.dataset.n);
   else if(b.dataset.q)startSushi(b.dataset.q);
-  else if(b.dataset.l)startTower(b.dataset.l);
+  else if(b.dataset.l)startBallSort(b.dataset.l);
   else if(b.dataset.m)startMaze();
   else if(b.dataset.r)location.href='runner/index.html'};
 hub();loop();

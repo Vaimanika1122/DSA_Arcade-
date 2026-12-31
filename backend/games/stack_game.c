@@ -3,36 +3,158 @@
 #include "../utils/crypto.h"
 #include "../utils/json.h"
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
+
+#define MAX_TUBES 10
+#define MAX_COLORS 8
+#define TUBE_CAP 4
+#define MAX_UNDO 256
+
+typedef struct {
+    int from;
+    int to;
+    int color;
+} MoveRecord;
 
 typedef struct {
     bool active;
     char session_id[SESSION_ID_LEN];
     char level[16];
-    Stack stack;
-    int colors[STACK_MAX_CAPACITY];
-    int block_ids[STACK_MAX_CAPACITY];
+    int level_num;
+    int num_colors;
+    int num_tubes;
+    Stack tubes[MAX_TUBES];         /* Each tube is a Stack (max 4 balls used) */
+    MoveRecord undo_stack[MAX_UNDO];
+    int undo_top;                   /* -1 when undo history is empty */
+    int moves;
+    int undos;
+    int invalid_moves;
     int score;
-    int mistakes;
-    int max_mistakes;
     int stars;
+    bool won;
     bool completed;
+    unsigned int rng;
     time_t last_used;
-} StackSession;
+} BallSortSession;
 
-static StackSession g_sessions[MAX_GAME_SESSIONS];
+static BallSortSession g_sessions[MAX_GAME_SESSIONS];
 
-static int level_cap(const char *level) {
-    if (level && strcmp(level, "medium") == 0) return 7;
-    if (level && strcmp(level, "hard") == 0) return 6;
-    return 8;
+static unsigned int rng_next(unsigned int *state) {
+    *state = (*state * 1664525u + 1013904223u);
+    return *state;
 }
 
-static int level_max_miss(const char *level) {
-    if (level && strcmp(level, "medium") == 0) return 4;
-    if (level && strcmp(level, "hard") == 0) return 3;
-    return 6;
+static unsigned int make_seed(void) {
+    unsigned char buf[4] = {0, 0, 0, 0};
+    if (crypto_random_bytes(buf, sizeof(buf)) == 0) {
+        return ((unsigned int)buf[0] << 24) |
+               ((unsigned int)buf[1] << 16) |
+               ((unsigned int)buf[2] << 8) |
+               ((unsigned int)buf[3]);
+    }
+    return (unsigned int)time(NULL) ^ 0x5bd1e995u;
+}
+
+static bool tube_is_full(const Stack *t) {
+    return stack_size(t) >= TUBE_CAP;
+}
+
+static bool is_tube_complete(const Stack *t) {
+    if (isEmpty(t)) return true;
+    if (stack_size(t) != TUBE_CAP) return false;
+    int buf[TUBE_CAP];
+    int n = stack_display(t, buf, TUBE_CAP);
+    for (int i = 1; i < n; i++) {
+        if (buf[i] != buf[0]) return false;
+    }
+    return true;
+}
+
+static int colors_for_level(int level_num) {
+    int c = 3 + level_num;
+    if (c < 4) c = 4;
+    if (c > MAX_COLORS) c = MAX_COLORS;
+    return c;
+}
+
+static int count_complete_tubes(const BallSortSession *bs) {
+    int done = 0;
+    for (int i = 0; i < bs->num_tubes; i++) {
+        if (!isEmpty(&bs->tubes[i]) && is_tube_complete(&bs->tubes[i])) {
+            done++;
+        }
+    }
+    return done;
+}
+
+static bool is_game_won(const BallSortSession *bs) {
+    for (int i = 0; i < bs->num_tubes; i++) {
+        if (!is_tube_complete(&bs->tubes[i])) return false;
+    }
+    return true;
+}
+
+static void init_ball_sort_board(BallSortSession *bs, int level_num) {
+    if (level_num < 1) level_num = 1;
+    bs->level_num = level_num;
+    bs->num_colors = colors_for_level(level_num);
+    bs->num_tubes = bs->num_colors + 2; /* Always 2 empty helper tubes */
+
+    for (int i = 0; i < MAX_TUBES; i++) {
+        initialize(&bs->tubes[i]);
+    }
+    bs->undo_top = -1;
+    bs->moves = 0;
+    bs->undos = 0;
+    bs->invalid_moves = 0;
+    bs->won = false;
+    bs->completed = false;
+
+    int total_balls = bs->num_colors * TUBE_CAP;
+    int pool[MAX_COLORS * TUBE_CAP];
+    int k = 0;
+    for (int c = 0; c < bs->num_colors; c++) {
+        for (int n = 0; n < TUBE_CAP; n++) {
+            pool[k++] = c;
+        }
+    }
+
+    int tries = 0;
+    do {
+        for (int i = total_balls - 1; i > 0; i--) {
+            int j = (int)(rng_next(&bs->rng) % (unsigned int)(i + 1));
+            int tmp = pool[i];
+            pool[i] = pool[j];
+            pool[j] = tmp;
+        }
+        for (int i = 0; i < bs->num_tubes; i++) initialize(&bs->tubes[i]);
+        for (int i = 0; i < bs->num_colors; i++) {
+            for (int n = 0; n < TUBE_CAP; n++) {
+                push(&bs->tubes[i], pool[i * TUBE_CAP + n]);
+            }
+        }
+        tries++;
+    } while (is_game_won(bs) && tries < 10);
+}
+
+static void push_undo(BallSortSession *bs, int from, int to, int color) {
+    if (bs->undo_top >= MAX_UNDO - 1) return;
+    bs->undo_top++;
+    bs->undo_stack[bs->undo_top].from = from;
+    bs->undo_stack[bs->undo_top].to = to;
+    bs->undo_stack[bs->undo_top].color = color;
+}
+
+static bool pop_undo(BallSortSession *bs, MoveRecord *out) {
+    if (bs->undo_top < 0) return false;
+    *out = bs->undo_stack[bs->undo_top--];
+    return true;
+}
+
+static int compute_score(const BallSortSession *bs) {
+    int base = 800 + bs->level_num * 250;
+    int s = base - bs->moves * 12 - bs->undos * 8 - bs->invalid_moves * 5;
+    return s > 100 ? s : 100;
 }
 
 void stack_games_init(void) {
@@ -52,10 +174,8 @@ void stack_games_destroy_all(void) {
     memset(g_sessions, 0, sizeof(g_sessions));
 }
 
-static StackSession *find_session(const char *session_id) {
-    if (!session_id || session_id[0] == '\0') {
-        return NULL;
-    }
+static BallSortSession *find_session(const char *session_id) {
+    if (!session_id || session_id[0] == '\0') return NULL;
     for (int i = 0; i < MAX_GAME_SESSIONS; i++) {
         if (g_sessions[i].active && strcmp(g_sessions[i].session_id, session_id) == 0) {
             g_sessions[i].last_used = time(NULL);
@@ -65,11 +185,19 @@ static StackSession *find_session(const char *session_id) {
     return NULL;
 }
 
-static StackSession *create_session(const char *requested_id, const char *level, int custom_cap) {
+static BallSortSession *create_or_reset_session(const char *requested_id) {
     int slot = -1;
+    if (requested_id && requested_id[0] != '\0') {
+        for (int i = 0; i < MAX_GAME_SESSIONS; i++) {
+            if (g_sessions[i].active && strcmp(g_sessions[i].session_id, requested_id) == 0) {
+                slot = i;
+                break;
+            }
+        }
+    }
     time_t oldest = 0;
     int oldest_idx = 0;
-    for (int i = 0; i < MAX_GAME_SESSIONS; i++) {
+    for (int i = 0; slot < 0 && i < MAX_GAME_SESSIONS; i++) {
         if (!g_sessions[i].active) {
             slot = i;
             break;
@@ -79,226 +207,194 @@ static StackSession *create_session(const char *requested_id, const char *level,
             oldest_idx = i;
         }
     }
-    if (slot < 0) {
-        slot = oldest_idx;
-    }
-    StackSession *ss = &g_sessions[slot];
-    memset(ss, 0, sizeof(*ss));
-    ss->active = true;
+    if (slot < 0) slot = oldest_idx;
+
+    BallSortSession *bs = &g_sessions[slot];
+    memset(bs, 0, sizeof(*bs));
+    bs->active = true;
     if (requested_id && requested_id[0] != '\0' && strlen(requested_id) < SESSION_ID_LEN) {
-        snprintf(ss->session_id, sizeof(ss->session_id), "%s", requested_id);
+        snprintf(bs->session_id, sizeof(bs->session_id), "%s", requested_id);
     } else {
-        crypto_generate_token(ss->session_id, sizeof(ss->session_id), 16);
+        crypto_generate_token(bs->session_id, sizeof(bs->session_id), 16);
     }
-    snprintf(ss->level, sizeof(ss->level), "%s",
-             (level && (strcmp(level, "medium") == 0 || strcmp(level, "hard") == 0)) ? level : "easy");
-    int cap = (custom_cap >= 1 && custom_cap <= STACK_MAX_CAPACITY) ? custom_cap : level_cap(ss->level);
-    stack_init(&ss->stack, cap);
-    ss->max_mistakes = level_max_miss(ss->level);
-    ss->last_used = time(NULL);
-    return ss;
+    snprintf(bs->level, sizeof(bs->level), "%s", "play");
+    bs->rng = make_seed();
+    bs->last_used = time(NULL);
+    bs->score = 0;
+    bs->stars = 0;
+    init_ball_sort_board(bs, 1);
+    return bs;
 }
 
-static cJSON *build_stack_state(const StackSession *ss, const char *op, bool ok,
-                                const char *status, const char *message,
-                                bool has_val, int val, int val_color, bool bool_res, bool has_bool) {
+static cJSON *build_state_json(const BallSortSession *bs, const char *op, bool ok,
+                               const char *status, const char *message,
+                               bool has_ball, int ball) {
     cJSON *root = cJSON_CreateObject();
     cJSON_AddBoolToObject(root, "ok", ok);
-    cJSON_AddStringToObject(root, "session_id", ss->session_id);
-    cJSON_AddStringToObject(root, "level", ss->level);
+    cJSON_AddStringToObject(root, "session_id", bs->session_id);
     cJSON_AddStringToObject(root, "operation", op);
     cJSON_AddStringToObject(root, "status", status);
     cJSON_AddStringToObject(root, "message", message);
-
-    int size = stack_size(&ss->stack);
-    cJSON_AddNumberToObject(root, "top", ss->stack.top);
-    cJSON_AddNumberToObject(root, "size", size);
-    cJSON_AddNumberToObject(root, "capacity", ss->stack.capacity);
-    cJSON_AddNumberToObject(root, "op_count", ss->stack.op_count);
-    cJSON_AddNumberToObject(root, "overflow_count", ss->stack.overflow_count);
-    cJSON_AddNumberToObject(root, "underflow_count", ss->stack.underflow_count);
-    cJSON_AddBoolToObject(root, "is_empty", stack_isEmpty(&ss->stack));
-    cJSON_AddBoolToObject(root, "is_full", stack_isFull(&ss->stack));
-    cJSON_AddNumberToObject(root, "score", ss->score);
-    cJSON_AddNumberToObject(root, "mistakes", ss->mistakes);
-    cJSON_AddNumberToObject(root, "stars", ss->stars);
-    cJSON_AddBoolToObject(root, "completed", ss->completed);
-
-    if (has_val) {
-        cJSON_AddNumberToObject(root, "value", val);
-        cJSON_AddNumberToObject(root, "color", val_color);
-    }
-    if (has_bool) {
-        cJSON_AddBoolToObject(root, "result", bool_res);
+    cJSON_AddNumberToObject(root, "capacity", TUBE_CAP);
+    cJSON_AddNumberToObject(root, "level_num", bs->level_num);
+    cJSON_AddNumberToObject(root, "num_colors", bs->num_colors);
+    cJSON_AddNumberToObject(root, "num_tubes", bs->num_tubes);
+    cJSON_AddNumberToObject(root, "moves", bs->moves);
+    cJSON_AddNumberToObject(root, "undos", bs->undos);
+    cJSON_AddNumberToObject(root, "invalid_moves", bs->invalid_moves);
+    cJSON_AddNumberToObject(root, "undo_size", bs->undo_top + 1);
+    cJSON_AddNumberToObject(root, "complete_tubes", count_complete_tubes(bs));
+    cJSON_AddNumberToObject(root, "score", bs->score);
+    cJSON_AddNumberToObject(root, "stars", bs->stars);
+    cJSON_AddBoolToObject(root, "won", bs->won);
+    cJSON_AddBoolToObject(root, "completed", bs->completed);
+    if (has_ball) {
+        cJSON_AddNumberToObject(root, "ball", ball);
     }
 
-    int items_buf[STACK_MAX_CAPACITY];
-    int count = stack_display(&ss->stack, items_buf, STACK_MAX_CAPACITY);
-    cJSON_AddItemToObject(root, "items", json_int_array(items_buf, count));
-
-    cJSON *slots = cJSON_CreateArray();
-    for (int i = 0; i < ss->stack.capacity; i++) {
-        if (i <= ss->stack.top) {
-            cJSON *cell = cJSON_CreateObject();
-            cJSON_AddNumberToObject(cell, "value", ss->stack.items[i]);
-            cJSON_AddNumberToObject(cell, "color", ss->colors[i]);
-            cJSON_AddNumberToObject(cell, "n", ss->block_ids[i]);
-            cJSON_AddItemToArray(slots, cell);
-        } else {
-            cJSON_AddItemToArray(slots, cJSON_CreateNull());
-        }
+    cJSON *tubes_arr = cJSON_CreateArray();
+    for (int i = 0; i < bs->num_tubes; i++) {
+        int buf[TUBE_CAP];
+        int n = stack_display(&bs->tubes[i], buf, TUBE_CAP);
+        cJSON_AddItemToArray(tubes_arr, json_int_array(buf, n));
     }
-    cJSON_AddItemToObject(root, "slots", slots);
+    cJSON_AddItemToObject(root, "tubes", tubes_arr);
     return root;
 }
 
 cJSON *stack_game_handle_op(const cJSON *req, int *out_http_status) {
     *out_http_status = 200;
     const char *op = json_get_string(req, "operation", NULL);
+    const char *sid = json_get_string(req, "session_id", NULL);
+
     if (!op) {
         *out_http_status = 400;
         return json_error_object("invalid_request", "Field 'operation' is required.");
     }
-    const char *sid = json_get_string(req, "session_id", NULL);
-    const char *level = json_get_string(req, "level", "easy");
-    int custom_cap = 0;
-    json_get_int(req, "capacity", &custom_cap);
 
-    StackSession *ss = NULL;
-    if (strcmp(op, "init") == 0 || strcmp(op, "reset") == 0) {
-        ss = create_session(sid, level, custom_cap);
-        return build_stack_state(ss, op, true, "ok", "Stack initialized with TOP = -1.",
-                                 false, 0, 0, false, false);
+    if (strcmp(op, "init") == 0) {
+        BallSortSession *bs = create_or_reset_session(sid);
+        int lvl = 1;
+        if (json_get_int(req, "level_num", &lvl) && lvl >= 1) {
+            init_ball_sort_board(bs, lvl);
+        }
+        return build_state_json(bs, op, true, "ok",
+                                "Ball Sort initialized.",
+                                false, 0);
     }
 
-    ss = find_session(sid);
-    if (!ss) {
-        ss = create_session(sid, level, custom_cap);
+    BallSortSession *bs = find_session(sid);
+    if (!bs) {
+        bs = create_or_reset_session(sid);
     }
 
-    if (strcmp(op, "push") == 0) {
-        int val = 0;
-        if (!json_get_int(req, "value", &val)) {
+    if (strcmp(op, "reset") == 0) {
+        int lvl = bs->level_num;
+        json_get_int(req, "level_num", &lvl);
+        init_ball_sort_board(bs, lvl);
+        return build_state_json(bs, op, true, "ok",
+                                "Level restarted.", false, 0);
+    }
+
+    if (strcmp(op, "next_level") == 0) {
+        init_ball_sort_board(bs, bs->level_num + 1);
+        return build_state_json(bs, op, true, "ok",
+                                "Advanced to next harder level!", false, 0);
+    }
+
+    if (strcmp(op, "move") == 0) {
+        int from = -1, to = -1;
+        if (!json_get_int(req, "from", &from) || !json_get_int(req, "to", &to) ||
+            from < 0 || from >= bs->num_tubes || to < 0 || to >= bs->num_tubes) {
             *out_http_status = 400;
-            return json_error_object("invalid_value", "Push requires integer field 'value'.");
+            return json_error_object("invalid_tubes", "Tube index out of range.");
         }
-        int color = 0;
-        int block_id = val;
-        json_get_int(req, "color", &color);
-        json_get_int(req, "n", &block_id);
-        bool match = false;
-        json_get_bool(req, "match", &match);
-
-        int rc = stack_push(&ss->stack, val);
-        if (rc == STACK_ERR_OVERFLOW) {
-            ss->mistakes++;
+        if (from == to) {
             *out_http_status = 409;
-            return build_stack_state(ss, op, false, "overflow",
-                                     "Stack overflow: the array is full.",
-                                     false, 0, 0, false, false);
+            return build_state_json(bs, op, false, "same_tube",
+                                    "Pick a different destination tube.", false, 0);
         }
-        if (rc != STACK_OK) {
-            *out_http_status = 400;
-            return json_error_object("push_failed", "Unable to push onto stack.");
-        }
-        ss->colors[ss->stack.top] = (color >= 0 && color <= 3) ? color : (val % 4);
-        ss->block_ids[ss->stack.top] = block_id;
-        if (match) {
-            ss->score += 100;
-        }
-        return build_stack_state(ss, op, true, "ok",
-                                 "Pushed value onto TOP of stack.",
-                                 true, val, ss->colors[ss->stack.top], false, false);
-    }
 
-    if (strcmp(op, "pop") == 0) {
-        int old_top = ss->stack.top;
-        int color = (old_top >= 0) ? ss->colors[old_top] : 0;
-        int val = 0;
-        int rc = stack_pop(&ss->stack, &val);
-        if (rc == STACK_ERR_UNDERFLOW) {
-            ss->mistakes++;
+        Stack *src = &bs->tubes[from];
+        Stack *dst = &bs->tubes[to];
+
+        /* Matches the exact C logic displayed in the game panel */
+        if (isEmpty(src)) {
+            bs->invalid_moves++;
             *out_http_status = 409;
-            return build_stack_state(ss, op, false, "underflow",
-                                     "Stack underflow: the stack is empty.",
-                                     false, 0, 0, false, false);
+            return build_state_json(bs, op, false, "empty_source",
+                                    "Source tube is empty (isEmpty == true).", false, 0);
         }
-        bool cracked = false;
-        if (json_get_bool(req, "cracked", &cracked) && cracked) {
-            ss->score += 200;
+        if (tube_is_full(dst)) {
+            bs->invalid_moves++;
+            *out_http_status = 409;
+            return build_state_json(bs, op, false, "tube_full",
+                                    "Destination tube is full (size == 4).", false, 0);
         }
-        return build_stack_state(ss, op, true, "ok",
-                                 "Popped TOP value from stack (LIFO).",
-                                 true, val, color, false, false);
-    }
-
-    if (strcmp(op, "peek") == 0) {
-        int val = 0;
-        int rc = stack_peek(&ss->stack, &val);
-        if (rc == STACK_ERR_UNDERFLOW) {
-            return build_stack_state(ss, op, true, "empty",
-                                     "Stack is empty; nothing to peek.",
-                                     false, 0, 0, false, false);
+        int top_src = 0, top_dst = 0;
+        peek(src, &top_src);
+        if (!isEmpty(dst)) {
+            peek(dst, &top_dst);
+            if (top_dst != top_src) {
+                bs->invalid_moves++;
+                *out_http_status = 409;
+                return build_state_json(bs, op, false, "color_mismatch",
+                                        "Top colors do not match (peek mismatch).", false, 0);
+            }
         }
-        int color = ss->colors[ss->stack.top];
-        return build_stack_state(ss, op, true, "ok",
-                                 "Peeked at TOP element without removing it.",
-                                 true, val, color, false, false);
+
+        int ball = 0;
+        pop(src, &ball);
+        push(dst, ball);
+        push_undo(bs, from, to, ball);
+        bs->moves++;
+
+        if (is_game_won(bs)) {
+            bs->won = true;
+            bs->completed = true;
+            bs->score += compute_score(bs);
+            bs->stars = (bs->moves <= bs->num_colors * 5) ? 3 : (bs->moves <= bs->num_colors * 8) ? 2 : 1;
+            return build_state_json(bs, op, true, "won",
+                                    "Mission Successful! All tubes sorted!", true, ball);
+        }
+        return build_state_json(bs, op, true, "ok",
+                                "Moved top ball (pop -> push).", true, ball);
     }
 
-    if (strcmp(op, "isEmpty") == 0) {
-        bool res = stack_isEmpty(&ss->stack);
-        return build_stack_state(ss, op, true, "ok",
-                                 res ? "Stack is empty (TOP == -1)." : "Stack is not empty.",
-                                 false, 0, 0, res, true);
+    if (strcmp(op, "undo") == 0) {
+        MoveRecord m;
+        if (!pop_undo(bs, &m)) {
+            *out_http_status = 409;
+            return build_state_json(bs, op, false, "undo_empty",
+                                    "Nothing to undo (undo stack is empty).", false, 0);
+        }
+        int ball = 0;
+        pop(&bs->tubes[m.to], &ball);
+        push(&bs->tubes[m.from], ball);
+        bs->undos++;
+        bs->won = false;
+        bs->completed = false;
+        return build_state_json(bs, op, true, "ok",
+                                "Undid last move (undo pop -> reverse push).", true, ball);
     }
 
-    if (strcmp(op, "isFull") == 0) {
-        bool res = stack_isFull(&ss->stack);
-        return build_stack_state(ss, op, true, "ok",
-                                 res ? "Stack is full." : "Stack has available space.",
-                                 false, 0, 0, res, true);
-    }
-
-    if (strcmp(op, "clear") == 0) {
-        stack_clear(&ss->stack);
-        memset(ss->colors, 0, sizeof(ss->colors));
-        memset(ss->block_ids, 0, sizeof(ss->block_ids));
-        return build_stack_state(ss, op, true, "ok", "Stack cleared (TOP = -1).",
-                                 false, 0, 0, false, false);
-    }
-
-    if (strcmp(op, "display") == 0 || strcmp(op, "state") == 0) {
-        return build_stack_state(ss, op, true, "ok", "Current stack state.",
-                                 false, 0, 0, false, false);
-    }
-
-    if (strcmp(op, "complete") == 0) {
-        int time_left = 0;
-        json_get_int(req, "time_left", &time_left);
-        if (time_left < 0) time_left = 0;
-        if (time_left > 150) time_left = 150;
-        ss->completed = true;
-        ss->score += time_left * 5;
-        ss->stars = 3 - (ss->mistakes + 1) / 2;
-        if (ss->stars < 1) ss->stars = 1;
-        return build_stack_state(ss, op, true, "completed", "Tower complete!",
-                                 false, 0, 0, true, true);
+    if (strcmp(op, "state") == 0 || strcmp(op, "display") == 0) {
+        return build_state_json(bs, op, true, "ok", "Current Ball Sort state.", false, 0);
     }
 
     *out_http_status = 400;
     return json_error_object("unknown_operation",
-                             "Supported stack ops: init, push, pop, peek, isEmpty, isFull, clear, display, complete, reset.");
+                             "Supported ops: init, reset, next_level, move, undo, state.");
 }
 
 bool stack_game_get_stats(const char *session_id, int *out_score, int *out_ops,
                           int *out_stars, bool *out_completed, char *out_level, size_t level_sz) {
-    StackSession *ss = find_session(session_id);
-    if (!ss) return false;
-    if (out_score) *out_score = ss->score;
-    if (out_ops) *out_ops = ss->stack.op_count;
-    if (out_stars) *out_stars = ss->stars;
-    if (out_completed) *out_completed = ss->completed;
-    if (out_level && level_sz > 0) snprintf(out_level, level_sz, "%s", ss->level);
+    BallSortSession *bs = find_session(session_id);
+    if (!bs) return false;
+    if (out_score) *out_score = bs->score;
+    if (out_ops) *out_ops = bs->moves;
+    if (out_stars) *out_stars = bs->stars;
+    if (out_completed) *out_completed = bs->completed;
+    if (out_level && level_sz > 0) snprintf(out_level, level_sz, "%s", bs->level);
     return true;
 }

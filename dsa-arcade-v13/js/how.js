@@ -3,29 +3,29 @@
 (()=>{
 const GUIDES={
   stack:{
-    title:'Tower Tumble',
-    badge:'Stack (Jenga · LIFO)',
-    summary:'A Jenga-style 3D tower with 3 alternating wooden blocks per layer. Every move updates the live Stack Operations panel with POP (remove), PUSH (place), and PEEK (view top).',
-    mechanics:'Click any block below the topmost / incomplete layers to POP it from the tower, drag it onto a glowing slot on top to PUSH it, and use PEEK to inspect the top block. Removing key supports wobbles and collapses the tower!',
+    title:'Ball Sort',
+    badge:'Stack (6 Tubes + Undo Stack)',
+    summary:'Every tube is an independent Stack of capacity 4, and the Undo history is also a Stack. Game logic uses only push, pop, peek, isEmpty, isFull, and size — never direct array indexing.',
+    mechanics:'Select a source tube, then a destination tube. Only the top ball moves, and a move is valid only if the destination is not full and is either empty or holds the same colour on top. Win when every non-empty tube is full with a single colour.',
     flow:[
-      'Click a valid lower block → POP removes it and logs O(1) removal',
-      'Stability engine evaluates support count & center-of-mass tilt per layer',
-      'Drag the removed block to the top layer → ghost slot highlights valid placement',
-      'Release / PUSH places it onto the stack and awards points + layer bonus',
-      'If a layer empties or tips too far → physics collapse triggers GAME OVER'
+      'Click source tube → peek() inspects the top ball without removing it',
+      'Validate rule: !isEmpty(src), !isFull(dst), and matching top colour',
+      'Execute move: pop(src) → push(dst) and push move record to Undo Stack',
+      'Undo pops the last move from Undo Stack and reverses (pop dst → push src)',
+      'Win when all 4 non-empty tubes are full and uniform colour'
     ],
     ops:[
-      ['POP (remove)', 'O(1)'],
-      ['PUSH (place)', 'O(1)'],
-      ['PEEK (view top)', 'O(1)'],
-      ['Locked top layers', 'Jenga rule']
+      ['push() / pop()', 'O(1)'],
+      ['peek()', 'O(1)'],
+      ['isEmpty() / isFull()', 'O(1)'],
+      ['Undo history', 'LIFO Stack']
     ],
     realGames:[
-      'Physics balance & stacking games (Jenga, Tricky Towers, Tumblestone)',
-      'Undo / Redo history & screen/dialog stacks in editors and RPGs',
-      'Backtracking & DFS traversal in maze/puzzle engines'
+      'Ball Sort / Water Sort mobile puzzles (classic multi-stack puzzles)',
+      'Undo / Redo history stacks in editors & strategy games',
+      'Screen/dialog navigation stacks (push on open, pop on Back/Esc)'
     ],
-    takeaway:'Stack operations (PUSH, POP, PEEK) stay O(1) because the panel always tracks the top reference — while the 3D tower makes you think about structural balance before popping.'
+    takeaway:'Both the game board (6 tubes) and the Undo feature run on the exact same LIFO Stack data structure — proving how versatile O(1) push/pop/peek are.'
   },
   queue:{
     title:'Sushi Rush',

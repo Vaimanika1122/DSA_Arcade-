@@ -17,7 +17,7 @@ mesh(box(.8,.9,.45),0x2563eb,0,1.35,0,hero); mesh(ball(.34),0xf2b48c,0,2.12,0,he
 const limb=(x,y,c,len)=>{const g=new THREE.Group();g.position.set(x,y,0);mesh(box(.24,len,.26),c,0,-len/2,0,g);hero.add(g);return g};
 const legs=[limb(-.22,.9,0x1e293b,.9),limb(.22,.9,0x1e293b,.9)], arms=[limb(-.55,1.75,0xf2b48c,.75),limb(.55,1.75,0xf2b48c,.75)];
 
-let things=[],slide=0,coins=0,gems=0,phase=null,phaseIdx=0,mode='pause',lane=1,y=0,vy=0,speed=12,score=0,lives=3,solved=0,next=0,rows=0;
+let things=[],slide=0,coins=0,gems=0,phase=null,phaseIdx=0,mode='pause',lane=1,y=0,vy=0,speed=12,score=0,lives=3,solved=0,next=0,rows=0,runnerSid=null;
 function label(text,color){const c=document.createElement('canvas');c.width=256;c.height=128;const x=c.getContext('2d');
   x.fillStyle=color;x.fillRect(0,0,256,128);x.fillStyle='#fff';x.font='800 '+(text.length>2?64:96)+'px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(text,128,68);
   return new THREE.CanvasTexture(c)}
@@ -35,7 +35,7 @@ function spawn(){
 }
 const log=t=>{const li=document.createElement('li');li.textContent=t;$('log').prepend(li);while($('log').children.length>5)$('log').lastChild.remove()};
 function draw(line){
-  $('dsname').textContent=phase.ds;
+  $('dsname').textContent=phase.ds+(runnerSid?' [C backend]':'');
   $('big').textContent=phase.big;
   $('viz').innerHTML=phase.view().map(([v,c,s])=>`<span class="${c}">${v}<small>${s??''}</small></span>`).join('');
   $('code').innerHTML=phase.code.map((t,i)=>`<div class="${i===line?'on':''}">${t.replace(/</g,'&lt;')}</div>`).join('');
@@ -52,6 +52,37 @@ function loadPhase(idx){
   theme(phase);
   draw(-1);
 }
+function syncPhaseFromServer(data){
+  if(!data||!Array.isArray(data.array))return;
+  if(data.session_id)runnerSid=data.session_id;
+  if(data.phase==='search'){
+    phase=WORLDS[0].make();
+    phase.arr=data.array.slice();
+    phase.lo=data.lo;
+    phase.hi=data.hi;
+    phase.t=data.target;
+    phaseIdx=0;
+  }else if(data.phase==='sort'){
+    phase=WORLDS[1].make();
+    phase.a=data.array.slice();
+    phase.i=data.i;
+    phase.end=data.end;
+    phaseIdx=1;
+  }
+  theme(phase);
+  draw(-1);
+}
+function applyGate(chosenLane){
+  const r=phase.gate(chosenLane);
+  if(window.DSA_API&&DSA_API.state.online&&runnerSid){
+    DSA_API.runnerOp({session_id:runnerSid,operation:'gate',lane:chosenLane}).then(res=>{
+      if(res.ok&&res.data&&res.data.solved){
+        syncPhaseFromServer(res.data);
+      }
+    });
+  }
+  apply(r);
+}
 function apply(r){
   if(r.good){solved++;score+=150;gems++;toast('💎 +150')}
   if(r.bad){lives--;toast('✖ -1 life')}
@@ -61,8 +92,8 @@ function apply(r){
   if(r.solved){
     speed=Math.min(22,speed+0.8);
     toast(phase.id==='search'?'Next: Bubble Sort!':'Next: Binary Search!');
-    loadPhase(phaseIdx+1);
-    $('op').textContent=r.op+' → Switched to '+phase.ds;
+    if(!(window.DSA_API&&DSA_API.state.online&&runnerSid))loadPhase(phaseIdx+1);
+    $('op').textContent=r.op+' → Switched!';
   }else{
     draw(r.line);
   }
@@ -70,6 +101,11 @@ function apply(r){
 function modal(h,p,ok,fn){$('mh').textContent=h;$('mp').textContent=p;$('ok').textContent=ok;$('ok').onclick=()=>{$('modal').hidden=true;fn()};$('modal').hidden=false;$('ok').focus()}
 function end(why){
   mode='over';
+  if(window.DSA_API&&DSA_API.state.online&&runnerSid){
+    const sid=runnerSid;
+    const op=why.includes('obstacle')?'hit':'complete';
+    DSA_API.runnerOp({session_id:sid,operation:op}).then(()=>DSA_API.submitScore('runner',sid));
+  }
   if(score>best())put('dsa_runner_best',score);
   put('dsa_coins',get('dsa_coins')+coins);
   modal('Game Over',`${why}. Score: ${score}  |  Best: ${best()}  |  Solved: ${solved}  |  Coins: ${coins}`,'Play again',()=>start(false));
@@ -78,9 +114,16 @@ const clear=()=>{things.forEach(t=>scene.remove(t.g));things=[]};
 function start(showIntro){
   clear();
   score=solved=rows=next=coins=gems=slide=0;
-  lives=3;lane=1;y=vy=0;speed=12;
+  lives=3;lane=1;y=vy=0;speed=12;runnerSid=null;
   $('op').textContent='';$('log').innerHTML='';
   loadPhase(0);
+  if(window.DSA_API){
+    const startRemote=()=>DSA_API.runnerOp({operation:'init'}).then(res=>{
+      if(res.ok&&res.data&&res.data.session_id)syncPhaseFromServer(res.data);
+    });
+    if(DSA_API.state.online)startRemote();
+    else DSA_API.health().then(ok=>{if(ok&&!runnerSid&&mode!=='over')startRemote()});
+  }
   if(showIntro){
     mode='pause';
     modal('DSA Runner','Dodge obstacles with A/D or Arrow keys, Space to jump, Down to slide. Run through the right algorithm gate (< = > for Binary Search, SWAP / KEEP for Bubble Sort) to score and level up!','Play',()=>mode='play');
@@ -115,9 +158,9 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
     for(const o of [...things]){if(mode!=='play')break;o.g.position.z+=speed*dt;
       if(o.type==='coin')o.g.children[0].rotation.z+=dt*5;
       if(!o.hit&&o.g.position.z>-.4){o.hit=true;const same=o.l===lane;
-        if(o.type==='gate')apply(phase.gate(lane));
+        if(o.type==='gate')applyGate(lane);
         else if(o.type==='rock'||o.type==='bar'){if(same&&(o.type==='rock'?y<.9:!slide))end('You hit an obstacle')}
-        else if(same&&y<1.6){o.g.visible=false;coins++;score+=10;hud()}}
+        else if(same&&y<1.6){o.g.visible=false;coins++;score+=10;hud();if(window.DSA_API&&DSA_API.state.online&&runnerSid)DSA_API.runnerOp({session_id:runnerSid,operation:'coin'})}}
       if(o.g.position.z>10){scene.remove(o.g);things.splice(things.indexOf(o),1)}}}
   hero.position.x+=((lane-1)*2.2-hero.position.x)*Math.min(1,dt*14);hero.position.y=y;
   cam.position.set(hero.position.x*.5,5,8.5);cam.lookAt(hero.position.x*.3,1.2,-7);

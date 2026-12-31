@@ -2,7 +2,7 @@
 (()=>{
 const svg=(body,w=300,h=180)=>`url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${w} ${h}' preserveAspectRatio='xMidYMid slice'>${body}</svg>`)}")`;
 const art=(a,b,e)=>svg(`<defs><linearGradient id='g' x2='1' y2='1'><stop stop-color='${a}'/><stop offset='1' stop-color='${b}'/></linearGradient></defs><rect width='300' height='180' fill='url(#g)'/><circle cx='240' cy='40' r='60' fill='#fff' opacity='.15'/><path d='M0 150L70 90l60 50 60-70 110 90v20H0z' fill='#000' opacity='.25'/><text x='150' y='105' font-size='78' text-anchor='middle'>${e}</text>`);
-const arts=[['#ff9f1c','#7b2d8e','🏗️'],['#ff6b9d','#5b2a86','🍣'],['#19c3b1','#23307a','🚂'],['#0ea5e9','#1e3a8a','🧩'],['#f59e0b','#7c2d12','🏃']].map(a=>art(...a));
+const arts=[['#ff9f1c','#7b2d8e','🧪'],['#ff6b9d','#5b2a86','🍣'],['#19c3b1','#23307a','🚂'],['#0ea5e9','#1e3a8a','🧩'],['#f59e0b','#7c2d12','🏃']].map(a=>art(...a));
 document.head.insertAdjacentHTML('beforeend',`<style>:root{--train:${arts[2]}}${arts.map((a,i)=>`#cards .card:nth-child(${i+1}){--art:${a}}`).join('')}</style>`);
 const icon={Dashboard:'M3 3h8v8H3zM13 3h8v8h-8zM3 13h8v8H3zM13 13h8v8h-8z',Game:'M7 7h10a6 6 0 010 12l-3-3h-4l-3 3A6 6 0 017 7zM11 3h2v4h-2z',Favorites:'M12 21C-6 9 6-2 12 7c6-9 18 2 0 14z',Store:'M7 8a5 5 0 0110 0h3l1 13H3L4 8zm2 0h6a3 3 0 00-6 0z',Following:'M12 3a3 3 0 110 6 3 3 0 010-6zM5 11a3 3 0 110 6 3 3 0 010-6zM19 11a3 3 0 110 6 3 3 0 010-6zM12 15a3 3 0 110 6 3 3 0 010-6z',Setting:'M12 2l9 5v10l-9 5-9-5V7zm0 6a4 4 0 100 8 4 4 0 000-8z','Log out':'M10 3h10v18H10v-6h5V9h-5zM2 12l6-6v4h6v4H8v4z'};
 const badge={Game:5};

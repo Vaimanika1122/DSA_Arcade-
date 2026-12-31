@@ -45,7 +45,7 @@ const state = {
   online: false,
   checking: false,
   user: loadUser(),
-  sessions: { stack: null, queue: null, 'linked-list': null, sorting: null, searching: null },
+  sessions: { stack: null, queue: null, 'linked-list': null, sorting: null, searching: null, maze: null, runner: null },
   lastError: null,
   inFlight: 0
 };
@@ -180,6 +180,26 @@ async function searchExecute(payload){
   return res;
 }
 
+async function mazeOp(payload){
+  const body = Object.assign({}, payload);
+  if (!body.session_id && state.sessions.maze && payload.operation !== 'init') {
+    body.session_id = state.sessions.maze;
+  }
+  const res = await request('/api/games/maze/operation', { method: 'POST', body });
+  if (res.data && res.data.session_id) state.sessions.maze = res.data.session_id;
+  return res;
+}
+
+async function runnerOp(payload){
+  const body = Object.assign({}, payload);
+  if (!body.session_id && state.sessions.runner && payload.operation !== 'init') {
+    body.session_id = state.sessions.runner;
+  }
+  const res = await request('/api/games/runner/operation', { method: 'POST', body });
+  if (res.data && res.data.session_id) state.sessions.runner = res.data.session_id;
+  return res;
+}
+
 async function submitScore(gameName, sessionId){
   if (!sessionId) return { ok: false, data: { message: 'Missing session_id' } };
   const body = { game_name: gameName, session_id: sessionId };
@@ -248,7 +268,7 @@ function showHtmlModal(title, html, buttons){
 async function openLeaderboardModal(gameFilter = 'all'){
   const res = await getLeaderboard(gameFilter, 12);
   let html = `<div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-bottom:8px">` +
-    ['all','stack','queue','linked-list'].map(g =>
+    ['all','stack','queue','linked-list','maze','runner'].map(g =>
       `<button type="button" data-lb="${g}" style="padding:5px 10px;font-size:11px;${g===gameFilter?'outline:2px solid #ffd83d':''}">${g}</button>`
     ).join('') + `</div>`;
   if (!res.ok) {
@@ -339,6 +359,8 @@ window.DSA_API = {
   llOp,
   sortExecute,
   searchExecute,
+  mazeOp,
+  runnerOp,
   submitScore,
   getLeaderboard,
   getProgress,

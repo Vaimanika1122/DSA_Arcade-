@@ -312,7 +312,7 @@ int db_record_game_score(int user_id, const char *game_name, const char *level,
     }
 
     if (completed) {
-        if (strcmp(game_name, "stack") == 0) db_unlock_achievement_by_name(user_id, "First Tower");
+        if (strcmp(game_name, "stack") == 0) db_unlock_achievement_by_name(user_id, "Ball Sort Solved");
         else if (strcmp(game_name, "queue") == 0) db_unlock_achievement_by_name(user_id, "Sushi Master");
         else if (strcmp(game_name, "linked-list") == 0) db_unlock_achievement_by_name(user_id, "Conductor");
         else if (strcmp(game_name, "sorting") == 0) db_unlock_achievement_by_name(user_id, "Candy Sorter");

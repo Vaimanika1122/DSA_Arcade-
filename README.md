@@ -12,7 +12,7 @@ Every game launches directly with a single **Play** button and includes a **How 
 
 | Game | DSA Concept(s) | Gameplay | Controls |
 | --- | --- | --- | --- |
-| **Tower Tumble** | Stack (`LIFO`: `POP`, `PUSH`, `PEEK`) | Jenga-style 3D tower with 3 alternating wooden blocks per layer. Remove blocks from any layer below the topmost/incomplete layers, drag them onto the top layer, and keep the tower balanced before it collapses. Live Stack panel tracks `POP`, `PUSH`, `PEEK`, stability, and score. | Click block to **POP**, drag (or click-move-click) to top / `Space` to **PUSH**, `K` to **PEEK**, drag background / `Q`/`E` / `←`/`→` to orbit, scroll to zoom, `Esc` to pause |
+| **Ball Sort** | Stack (`push`, `pop`, `peek`, `isEmpty`, `isFull`, `size` + Undo Stack) | 4 colours × 4 balls shuffled into 4 tubes plus 2 empty tubes. Each tube is a `Stack(4)`, and Undo history is also a `Stack`. Move only the top ball onto an empty or matching non-full tube until every non-empty tube holds a single colour. | Click source then destination tube (or keys `1`–`6`), `U`/`Ctrl+Z` Undo, `R` New Game, `Esc` Pause |
 | **Sushi Rush** | Circular Queue (`FIFO`, modulo wrap-around) | Serve waiting customers in order before their patience runs out. Expired customers leave a cancelled `✗` ticket in the queue until it reaches `FRONT`, showing head-of-line blocking in real time. | `P` Prepare order, `Space` Serve front, click front customer, `Esc` Pause |
 | **Train Station Panic** | Singly Linked List (`HEAD`, `next` pointers) | Build, edit, traverse, search, and reverse a 3D train of linked carriages. Watch step-by-step pointer rewiring and highlighted C statements as each mission runs. | UI controls + Index/Value inputs, drag to orbit, scroll to zoom, `Esc` Pause |
 | **Memory Maze** | Binary Trees, DFS & Backtracking | Clear as many randomly generated 2D mazes as possible in **60 seconds**. Each maze shows its glowing DFS solution path for **5 seconds** with **no visible walls or outer boundary**, then hides it. Wrong turns (`-2s`) and dead ends (`-3s`) mark `✕` and trigger backtracking. | Arrow keys / `WASD` / on-screen arrows / click adjacent dot, `Space`/`Enter` skip preview, `Esc` Pause |
@@ -49,7 +49,7 @@ DSA_Arcade-/
     │   ├── core.js              # Three.js renderer, audio, modal & profile
     │   ├── api.js               # C backend HTTP client, auth & leaderboard
     │   ├── stack.js             # Stack helper
-    │   ├── tower.js             # Tower Tumble (3D Jenga Stack)
+    │   ├── ballsort.js          # Ball Sort (6 Stacks + Undo Stack)
     │   ├── sushi.js             # Sushi Rush (3D Circular Queue)
     │   ├── train.js             # Train Station Panic (3D Linked List)
     │   ├── maze.js              # Memory Maze (2D Binary Tree / DFS)

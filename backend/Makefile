@@ -14,8 +14,8 @@ else
   RM = rm -rf build
 endif
 
-DSA_SRCS = dsa/stack.c dsa/queue.c dsa/linked_list.c dsa/sorting.c dsa/searching.c
-GAME_SRCS = games/stack_game.c games/queue_game.c games/linked_list_game.c games/sorting_game.c games/searching_game.c
+DSA_SRCS = dsa/stack.c dsa/queue.c dsa/linked_list.c dsa/sorting.c dsa/searching.c dsa/maze.c
+GAME_SRCS = games/stack_game.c games/queue_game.c games/linked_list_game.c games/sorting_game.c games/searching_game.c games/maze_game.c games/runner_game.c
 UTIL_SRCS = utils/json.c utils/crypto.c
 DB_SRCS = database/db.c
 VENDOR_SRCS = include/mongoose.c include/cJSON.c include/sqlite3.c
@@ -36,16 +36,18 @@ run: $(TARGET)
 
 test:
 	$(MKDIR)
-	$(CC) -std=c11 -O2 -Wall -Wextra tests/test_stack.c dsa/stack.c -o build/test_stack$(EXE)
+	$(CC) -std=c11 -O2 -Wall -Wextra -Iinclude tests/test_stack.c dsa/stack.c games/stack_game.c utils/json.c utils/crypto.c include/cJSON.c -o build/test_stack$(EXE) $(if $(filter Windows_NT,$(OS)),-lbcrypt,)
 	$(CC) -std=c11 -O2 -Wall -Wextra tests/test_queue.c dsa/queue.c -o build/test_queue$(EXE)
 	$(CC) -std=c11 -O2 -Wall -Wextra tests/test_linked_list.c dsa/linked_list.c -o build/test_linked_list$(EXE)
 	$(CC) -std=c11 -O2 -Wall -Wextra tests/test_sorting.c dsa/sorting.c -o build/test_sorting$(EXE)
 	$(CC) -std=c11 -O2 -Wall -Wextra tests/test_searching.c dsa/searching.c -o build/test_searching$(EXE)
+	$(CC) -std=c11 -O2 -Wall -Wextra tests/test_maze.c dsa/maze.c -o build/test_maze$(EXE)
 	./build/test_stack$(EXE)
 	./build/test_queue$(EXE)
 	./build/test_linked_list$(EXE)
 	./build/test_sorting$(EXE)
 	./build/test_searching$(EXE)
+	./build/test_maze$(EXE)
 
 clean:
 	$(RM)
